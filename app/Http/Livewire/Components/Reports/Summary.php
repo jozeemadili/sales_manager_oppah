@@ -752,11 +752,13 @@ class Summary extends Component
                 ->sortByDesc('sort')->values()->all();
         } else {
             $query = Invoice::with('customer')
-                ->when($companyId != 1, fn ($q) => $q->where('company_id', $companyId))
-                ->when($this->storeId !== 'all', fn ($q) => $q->where('store_id', $this->storeId));
+                // Columns qualified: the unpaid list below joins customers, which
+                // also has company_id and store_id.
+                ->when($companyId != 1, fn ($q) => $q->where('invoices.company_id', $companyId))
+                ->when($this->storeId !== 'all', fn ($q) => $q->where('invoices.store_id', $this->storeId));
 
             if ($type === 'unpaid_all') {
-                $query->where('amount_remained', '>', 0);
+                $query->where('invoices.amount_remained', '>', 0);
                 $this->detailTitle = 'Unpaid Invoices (All Time)';
                 $sumColumn = 'amount_remained';
             } elseif ($type === 'unpaid_today') {
