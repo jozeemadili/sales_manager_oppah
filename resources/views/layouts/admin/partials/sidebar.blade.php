@@ -91,6 +91,7 @@
                         <li><a href="{{route('invetories-management-tuli')}}" class="{{routeActive('invetories-management-tuli')}}">  - Invetories</a></li>
                         <li><a href="{{route('my-suppliers-tuli')}}" class="{{routeActive('my-suppliers-tuli')}}">  - My Suppliers</a></li>
                         <li><a href="{{route('expenses-management-tuli')}}" class="{{routeActive('expenses-management-tuli')}}">  - Expenses</a></li>
+                        <li><a href="{{route('daily-expenses-tuli')}}" class="{{routeActive('daily-expenses-tuli')}}">  - Daily Expenses</a></li>
                         <li><a href="{{route('product-registration-tuli')}}" class="{{routeActive('product-registration-tuli')}}">  - Stock Management</a></li>
                         <!-- <li><a href="{{route('operate-sale')}}" class="{{routeActive('operate-sale')}}">  - Operate Sale</a></li> -->
                         <li><a href="{{route('customers-management-tuli')}}" class="{{routeActive('customers-management-tuli')}}">  - Sales/Customers</a></li>

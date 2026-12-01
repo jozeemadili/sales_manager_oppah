@@ -1,6 +1,6 @@
 @extends('layouts.admin.master')
 @section('title')
-Daily Expenses
+Daily Expenses ({{ $moduleLabel }})
 @endsection
 
 @push('css')
@@ -13,7 +13,7 @@ Daily Expenses
 @section('content')
   @component('components.breadcrumb')
     @slot('breadcrumb_title')
-      <h3>Daily Expenses</h3>
+      <h3>Daily Expenses <small class="text-muted">— {{ $moduleLabel }}</small></h3>
     @endslot
 
     @slot('breadcrumb_action_buttons')
@@ -45,7 +45,7 @@ Daily Expenses
                     @endif
 
                     <!-- Filters -->
-                    <form method="get" action="{{ route('daily-expenses') }}" class="row g-2 align-items-end mb-3">
+                    <form method="get" action="{{ route($r['index']) }}" class="row g-2 align-items-end mb-3">
                         <div class="col-md-2">
                             <label class="col-form-label">From</label>
                             <input class="form-control" type="date" name="from" value="{{ $from }}">
@@ -125,7 +125,7 @@ Daily Expenses
                                     <td class="text-end">
                                         @if($expense->canBeChangedBy(Auth::user()))
                                         <button class="btn btn-outline-primary btn-xs" data-bs-toggle="modal" data-bs-target="#editModal{{ $expense->id }}">Edit</button>
-                                        <form method="post" action="{{ route('daily-expenses-delete', $expense->id) }}" class="d-inline" onsubmit="return confirm('Delete this expense?');">
+                                        <form method="post" action="{{ route($r['delete'], $expense->id) }}" class="d-inline" onsubmit="return confirm('Delete this expense?');">
                                             @csrf
                                             <button class="btn btn-outline-danger btn-xs" type="submit">Delete</button>
                                         </form>
@@ -157,7 +157,7 @@ Daily Expenses
                 <h5 class="modal-title">Record Daily Expense</h5>
                 <button class="btn-close btn-close-white" type="button" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form method="post" action="{{ route('daily-expenses-store') }}">
+            <form method="post" action="{{ route($r['store']) }}">
                 @csrf
                 <div class="modal-body">
                     @include('admin.sales_management.partials.daily-expense-fields', ['expense' => null])
@@ -181,7 +181,7 @@ Daily Expenses
                     <h5 class="modal-title">Edit Daily Expense</h5>
                     <button class="btn-close btn-close-white" type="button" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
-                <form method="post" action="{{ route('daily-expenses-update', $expense->id) }}">
+                <form method="post" action="{{ route($r['update'], $expense->id) }}">
                     @csrf
                     <div class="modal-body">
                         @include('admin.sales_management.partials.daily-expense-fields', ['expense' => $expense])
@@ -267,7 +267,7 @@ Daily Expenses
                 @else
                 <p class="text-muted">No types yet. Add the first one below (e.g. UMEME, CHAKULA, VIBARUA).</p>
                 @endif
-                <form method="post" action="{{ route('daily-expense-types-store') }}">
+                <form method="post" action="{{ route($r['types']) }}">
                     @csrf
                     <label class="col-form-label">New Type</label>
                     <div class="input-group">

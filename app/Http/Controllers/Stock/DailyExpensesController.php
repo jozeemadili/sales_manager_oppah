@@ -15,11 +15,24 @@ use Illuminate\Support\Facades\Auth;
  */
 class DailyExpensesController extends Controller
 {
+    // Overridden by the Hardware version (Tuli\TuliDailyExpensesController).
+    protected $expenseModel = DailyExpense::class;
+    protected $typeModel = DailyExpenseType::class;
+    protected $role = 'Mbao';
+    protected $routes = [
+        'index' => 'daily-expenses',
+        'store' => 'daily-expenses-store',
+        'update' => 'daily-expenses-update',
+        'delete' => 'daily-expenses-delete',
+        'types' => 'daily-expense-types-store',
+    ];
+    protected $moduleLabel = 'Mbao';
+
     public function __construct()
     {
         $this->middleware(function ($request, $next) {
             $user = Auth::user();
-            abort_unless($user->role === 'Mbao' || $user->hasFullAccess(), 403);
+            abort_unless($user->role === $this->role || $user->hasFullAccess(), 403);
 
             return $next($request);
         });
@@ -34,7 +47,7 @@ class DailyExpensesController extends Controller
         $store = $this->mainStore();
         $storeId = $store->id;
 
-        $query = DailyExpense::active()
+        $query = $this->expenseModel::active()
             ->with(['type', 'store', 'user'])
             ->where('company_id', $user->company_id)
             ->whereBetween('expense_date', [$from->toDateString(), $to->toDateString()])
@@ -56,15 +69,17 @@ class DailyExpensesController extends Controller
             'expenses' => $expenses,
             'days' => $days,
             'total' => $total,
-            'types' => DailyExpenseType::where('company_id', $user->company_id)->where('status', 'Active')->orderBy('name')->get(),
+            'types' => $this->typeModel::where('company_id', $user->company_id)->where('status', 'Active')->orderBy('name')->get(),
             'store' => $store,
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
             'storeId' => $storeId,
             'typeId' => $request->input('type_id'),
             // Every type ever used (incl. inactive ones) so old entries can still be filtered.
-            'filterTypes' => DailyExpenseType::where('company_id', $user->company_id)->orderBy('name')->get(),
+            'filterTypes' => $this->typeModel::where('company_id', $user->company_id)->orderBy('name')->get(),
             'minDate' => $this->minDate()->toDateString(),
+            'r' => $this->routes,
+            'moduleLabel' => $this->moduleLabel,
         ]);
     }
 
@@ -72,7 +87,7 @@ class DailyExpensesController extends Controller
     {
         $data = $this->validated($request);
 
-        DailyExpense::create($data + [
+        $this->expenseModel::create($data + [
             'company_id' => Auth::user()->company_id,
             'recorded_by' => Auth::user()->id,
             'status' => 'Active',
@@ -104,7 +119,7 @@ class DailyExpensesController extends Controller
     {
         $request->validate(['name' => ['required', 'string', 'max:200']]);
 
-        DailyExpenseType::firstOrCreate(
+        $this->typeModel::firstOrCreate(
             ['name' => trim($request->name), 'company_id' => Auth::user()->company_id],
             ['status' => 'Active', 'created_by' => Auth::user()->id]
         );
@@ -117,7 +132,7 @@ class DailyExpensesController extends Controller
         $user = Auth::user();
 
         $data = $request->validate([
-            'expense_type_id' => ['required', 'integer', 'exists:daily_expense_types,id'],
+            'expense_type_id' => ['required', 'integer', 'exists:'.(new $this->typeModel)->getTable().',id'],
             'amount' => ['required', 'numeric', 'min:1'],
             'expense_date' => ['required', 'date', 'before_or_equal:today', 'after_or_equal:'.$this->minDate()->toDateString()],
             'description' => ['nullable', 'string', 'max:500'],
@@ -126,7 +141,7 @@ class DailyExpensesController extends Controller
             'expense_date.before_or_equal' => 'The expense date cannot be in the future.',
         ]);
 
-        // Daily expenses are always recorded against the main (Mzinga) store.
+        // Recorded against the user's current store.
         $data['store_id'] = $this->mainStore()->id;
 
         return $data;
@@ -134,7 +149,7 @@ class DailyExpensesController extends Controller
 
     // Expenses belong to the user's current store (own store for cashiers,
     // the switcher's store for admins).
-    private function mainStore()
+    protected function mainStore()
     {
         $store = Store::current();
         abort_unless($store, 403, 'You have no store assigned. Ask an admin to assign your store.');
@@ -151,7 +166,7 @@ class DailyExpensesController extends Controller
 
     private function findChangeable($id)
     {
-        $expense = DailyExpense::active()
+        $expense = $this->expenseModel::active()
             ->where('company_id', Auth::user()->company_id)
             ->where('store_id', $this->mainStore()->id)
             ->findOrFail($id);
