@@ -58,7 +58,9 @@
                         <div class="col-md-3">
                             <label>Store:</label>
                             <select name="store_id" class="form-control">
+                                @if(Auth::user()->hasFullAccess())
                                 <option value="all" @selected($storeId === null)>All stores</option>
+                                @endif
                                 @foreach($stores as $store)
                                     <option value="{{ $store->id }}" @selected($storeId === $store->id)>{{ $store->name }}</option>
                                 @endforeach

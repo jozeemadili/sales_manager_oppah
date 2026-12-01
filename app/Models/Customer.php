@@ -69,4 +69,12 @@ class Customer extends Model
 {
     return $this->belongsTo(Store::class, 'store_id');
 }
+
+	// Lists: admins see every store's customers, everyone else only their own store's.
+	public function scopeVisibleToUser($query)
+	{
+		return \Illuminate\Support\Facades\Auth::user() && \Illuminate\Support\Facades\Auth::user()->hasFullAccess()
+			? $query
+			: $query->where('store_id', Store::currentId() ?? -1);
+	}
 }

@@ -64,13 +64,15 @@ class Summary extends Component
         $this->loadData();
     }
 
-    // The Mbao dashboard is fixed to the main (Mzinga) store; re-resolved on
-    // every load so the public property can't be pointed elsewhere.
+    // The dashboard shows the user's current store (cashiers: their own store;
+    // admins: the store picked in the header switcher). Re-resolved on every
+    // load so the public property can't be pointed at another store.
     private function useMainStore()
     {
-        $store = Store::mainStore();
-        $this->storeId = $store ? $store->id : 'all';
-        $this->chartStoreName = $store ? $store->name : 'All Stores';
+        $store = Store::current();
+        // -1 = no store assigned: matches nothing rather than every store.
+        $this->storeId = $store ? $store->id : -1;
+        $this->chartStoreName = $store ? $store->name : 'No store assigned';
     }
 
     private function loadData()
@@ -157,9 +159,7 @@ class Summary extends Component
             $invoiceQuery->where('company_id', $companyId);
         }
         if ($this->storeId !== 'all') {
-            $invoiceQuery->whereHas('customer', function (Builder $q) {
-                $q->where('store_id', $this->storeId);
-            });
+            $invoiceQuery->where('store_id', $this->storeId);
         }
 
         // Today's date range
@@ -171,7 +171,7 @@ class Summary extends Component
 
         $sumToday = InvoicePaymentDetail::whereDate('date_payed', Carbon::today())
             ->when($this->storeId !== 'all', function ($q) {
-                $q->whereHas('invoice.customer', fn($query) => $query->where('store_id', $this->storeId));
+                $q->whereHas('invoice', fn($query) => $query->where('store_id', $this->storeId));
             })
             ->sum('amount_submitted');
 
@@ -265,7 +265,7 @@ class Summary extends Component
 
         $sales = Invoice::query()
             ->when($companyId != 1, fn ($q) => $q->where('company_id', $companyId))
-            ->when($storeId, fn ($q) => $q->whereHas('customer', fn (Builder $c) => $c->where('store_id', $storeId)))
+            ->when($storeId, fn ($q) => $q->where('store_id', $storeId))
             ->toBase();
 
         $inventoryExpenses = DB::table('expenses_records as r')
@@ -510,7 +510,12 @@ class Summary extends Component
     {
         $this->loadDayLock();
 
-        if ($this->dayLock || $this->storeId === 'all') {
+        if ($this->storeId === 'all' || $this->storeId <= 0) {
+            $this->dispatchBrowserEvent('end-day-message', ['text' => 'You have no store assigned. Ask an admin to assign your store.']);
+            return;
+        }
+
+        if ($this->dayLock) {
             $this->dispatchBrowserEvent('end-day-message', ['text' => 'This day is already closed.']);
             return;
         }
@@ -714,7 +719,7 @@ class Summary extends Component
         if ($type === 'paid_today') {
             $query = InvoicePaymentDetail::with('invoice.customer')
                 ->whereDate('date_payed', Carbon::today())
-                ->when($this->storeId !== 'all', fn ($q) => $q->whereHas('invoice.customer', fn ($c) => $c->where('store_id', $this->storeId)));
+                ->when($this->storeId !== 'all', fn ($q) => $q->whereHas('invoice', fn ($c) => $c->where('store_id', $this->storeId)));
 
             $quick = $this->quickSaleTransactionsToday();
 
@@ -748,7 +753,7 @@ class Summary extends Component
         } else {
             $query = Invoice::with('customer')
                 ->when($companyId != 1, fn ($q) => $q->where('company_id', $companyId))
-                ->when($this->storeId !== 'all', fn ($q) => $q->whereHas('customer', fn (Builder $c) => $c->where('store_id', $this->storeId)));
+                ->when($this->storeId !== 'all', fn ($q) => $q->where('store_id', $this->storeId));
 
             if ($type === 'unpaid_all') {
                 $query->where('amount_remained', '>', 0);

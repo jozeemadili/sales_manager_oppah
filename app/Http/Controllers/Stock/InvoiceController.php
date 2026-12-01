@@ -64,7 +64,7 @@ class InvoiceController extends Controller
     public function invoicePreview($id) 
     {
 
-        $Invoice = Invoice::with('invoice_items')->find($id);
+        $Invoice = Invoice::visibleToUser()->with('invoice_items')->find($id);
         if($Invoice != null)
         {
             // $pdf       = Pdf::loadView('admin.sales_management.invoice-download', ['quotation' => $Invoice]);
@@ -135,14 +135,6 @@ class InvoiceController extends Controller
         $InvoiceItem->date_discounted = date('Y-m-d H:i:s');
         $InvoiceItem->save();
         return redirect()->back()->with('success', 'Discounted successful.');
-          
-    }
-    public function editUserStore(Request $request)
-    {   
-        $InvoiceItem=User::find($request->user_id);
-        $InvoiceItem->office_location = $request->store_id; 
-        $InvoiceItem->save();
-        return redirect()->back()->with('success', 'successful.');
           
     }
     public function removeItemFromInvoice(Request $request)
@@ -271,7 +263,7 @@ class InvoiceController extends Controller
     // }
     public function invoiceStatusUpdate($id) 
 {
-    $invoice = Invoice::find($id);
+    $invoice = Invoice::visibleToUser()->find($id);
 
     // Check if invoice is already confirmed
     if ($invoice && $invoice->status !== "Confirmed") {
@@ -334,7 +326,7 @@ class InvoiceController extends Controller
     {
         // dd($request->item_id);
         $id=$request->item_id;
-        $Invoice = Invoice::find($id);
+        $Invoice = Invoice::visibleToUser()->find($id);
     
         if (!$Invoice) {
             return redirect()->back()->with('error', 'Invoice not found.');
@@ -426,6 +418,9 @@ class InvoiceController extends Controller
      */
     private function applyReportFilters($query, Request $request)
     {
+        // Cashiers only see their own store's invoices; admins see all.
+        $query->visibleToUser();
+
         if ($request->filled('invoice_no')) {
             $query->where('id', 'like', '%'.$request->invoice_no.'%');
         }

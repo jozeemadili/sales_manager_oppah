@@ -132,10 +132,12 @@ class DailyExpensesController extends Controller
         return $data;
     }
 
+    // Expenses belong to the user's current store (own store for cashiers,
+    // the switcher's store for admins).
     private function mainStore()
     {
-        $store = Store::mainStore();
-        abort_unless($store, 500, 'Main store ('.Store::MAIN_STORE_NAME.') not found.');
+        $store = Store::current();
+        abort_unless($store, 403, 'You have no store assigned. Ask an admin to assign your store.');
 
         return $store;
     }
@@ -151,6 +153,7 @@ class DailyExpensesController extends Controller
     {
         $expense = DailyExpense::active()
             ->where('company_id', Auth::user()->company_id)
+            ->where('store_id', $this->mainStore()->id)
             ->findOrFail($id);
 
         abort_unless($expense->canBeChangedBy(Auth::user()), 403, 'You can only change your own entries on the day you recorded them.');

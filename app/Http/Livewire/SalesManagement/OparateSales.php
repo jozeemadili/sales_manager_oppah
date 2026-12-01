@@ -6,6 +6,7 @@ use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\Store;
 use Livewire\Component;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
@@ -74,6 +75,7 @@ class OparateSales extends Component
             'total_invoice_amount'   => $totalAmount,
             'amount_paid'            => 0,
             'amount_remained'        => $totalAmount,
+            'store_id'               => Store::currentId(),
         ]);
     
         foreach ($saleItems as $sal) {
@@ -243,7 +245,7 @@ class OparateSales extends Component
             {
                 $this->customer = null;
                 // $this->customers = Product::where('store_id',Auth::user()->office_location)->where('product_name', 'like', "%".strtolower($query)."%")->orWhere('barcode', 'like', "%".$query."%")->take(4)->get();
-                $this->customers = Product::where('store_id',Auth::user()->office_location)->where('status','Active')->where('product_name', 'like', "%".strtolower($query)."%")->take(4)->get();
+                $this->customers = Product::where('store_id', Store::currentId() ?? -1)->where('status','Active')->where('product_name', 'like', "%".strtolower($query)."%")->take(4)->get();
        
             }
         }

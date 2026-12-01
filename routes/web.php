@@ -262,7 +262,8 @@ Route::group(['prefix' => 'v1/','middleware' => ['auth']], function()
     Route::post('edit/item/invoice/price', [InvoiceController::class, 'invoiceStatusUpdatePaid'])->name('receive-invoice-payment');
  
 
-    Route::post('edit/user/store/', [InvoiceController::class, 'editUserStore'])->name('edit-user-store');
+    Route::post('edit/user/store/', [PortalUsersController::class, 'updateStore'])->name('edit-user-store');
+    Route::post('current-store', [PortalUsersController::class, 'switchStore'])->name('switch-store');
     Route::post('remove/item/from/invoice', [InvoiceController::class, 'removeItemFromInvoice'])->name('remove-item-from-invoice');
     Route::post('edit/item/invoice/qty', [InvoiceController::class, 'EdititemInvoiceQty'])->name('edit-item-invoice-qty');
     Route::post('edit/dates/invoice/hotel', [InvoiceController::class, 'EditDateInvoiceHotel'])->name('edit-dates-invoice-hotel');

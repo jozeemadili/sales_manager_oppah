@@ -165,6 +165,8 @@ class PortalUsersController extends Controller
             return redirect()->route('portal-users')->with('error', 'You are not allowed to assign that role.');
         }
 
+        $request->validate(['store_id' => ['required', 'integer', 'exists:stores,id']]);
+
         $user = User::create(
             [
                 'email'         => $request->email,
@@ -183,7 +185,7 @@ class PortalUsersController extends Controller
                 'role'          => $request->role,
                 'company_id'    => 1,
                 'created_by'    => intval(Auth::user()->id),
-                'office_location' => 1
+                'office_location' => (int) $request->store_id,
             ]);
             return redirect()->route('portal-users')->with('success', 'e-Mkopo User <b>'.strtoupper($request->first_name).' With user name ('.strtoupper($request->username).')</b> Successfully Registered  : ');
     }
@@ -203,6 +205,37 @@ class PortalUsersController extends Controller
         $user->save();
 
         return redirect()->route('portal-users')->with('success', 'User status updated successfully.');
+    }
+
+    // Header switcher: the store an admin is working in (cashiers can't switch).
+    public function switchStore(Request $request)
+    {
+        abort_unless(Auth::user()->hasFullAccess(), 403);
+        $request->validate(['store_id' => ['required', 'integer', 'exists:stores,id']]);
+
+        session([Store::SESSION_KEY => (int) $request->store_id]);
+
+        return redirect()->back()->with('success', 'Now working in '.Store::whereKey($request->store_id)->value('name').'.');
+    }
+
+    // Assign the store a user works in (cashiers only see and sell from it).
+    public function updateStore(Request $request)
+    {
+        $request->validate([
+            'user_id' => ['required', 'integer'],
+            'store_id' => ['required', 'integer', 'exists:stores,id'],
+        ]);
+
+        $user = User::findOrFail($request->user_id);
+
+        if (!Auth::user()->hasFullAccess() || !Auth::user()->canManage($user)) {
+            return redirect()->route('portal-users')->with('error', 'You are not allowed to change that user\'s store.');
+        }
+
+        $user->office_location = (int) $request->store_id;
+        $user->save();
+
+        return redirect()->route('portal-users')->with('success', strtoupper($user->first_name).' now works in '.Store::whereKey($user->office_location)->value('name').'.');
     }
 
     public function updateRole(Request $request, $id)

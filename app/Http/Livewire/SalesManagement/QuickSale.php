@@ -16,8 +16,9 @@ use Illuminate\Support\Facades\Auth;
  *  - Mbao customer #1 is a real customer, so walk-in sales use customer_id 0.
  *  - Cart rows use their own statuses so they never mix with the regular
  *    Mbao sale flow, which keeps per-customer carts in status 'Pending'.
- *  - The cart is per cashier (sold_by) and only Mzinga stock is sold
- *    (Store::mainStore()), whatever the cashier's own store is.
+ *  - The cart is per cashier (sold_by) and only stock of the cashier's
+ *    current store is sold (Store::currentId(): own store for cashiers,
+ *    the switcher's store for admins).
  *  - No invoice is created (same as Hardware): stock is reduced and rows
  *    are marked sold / sold_discounted.
  */
@@ -73,7 +74,7 @@ class QuickSale extends Component
 
         return view('livewire.sales-management.quick-sale', [
             'sale' => $sale,
-            'storeName' => optional(Store::mainStore())->name,
+            'storeName' => optional(Store::current())->name ?? 'No store assigned',
         ]);
     }
 
@@ -86,10 +87,10 @@ class QuickSale extends Component
     }
 
 
-    // Mbao quick-sale sells stock from the main (Mzinga) store only.
+    // Quick sale sells stock of the user's current store only (none if unassigned).
     private function mainStoreId()
     {
-        return optional(Store::mainStore())->id;
+        return Store::currentId() ?? -1;
     }
 
     private function productsInScope()

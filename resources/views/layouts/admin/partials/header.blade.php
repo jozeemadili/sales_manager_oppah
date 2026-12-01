@@ -68,6 +68,25 @@
             </li>
           </ul>
         </li> --}}
+        {{-- Store the user is working in: admins can switch, cashiers are fixed to their own store. --}}
+        @auth
+          @php($currentStore = \App\Models\Store::current())
+          <li class="me-2">
+            @if(Auth::user()->hasFullAccess())
+              <form method="post" action="{{ route('switch-store') }}" class="d-flex align-items-center mb-0">
+                @csrf
+                <label for="storeSwitcher" class="me-2 mb-0 small text-muted text-nowrap"><i class="fa fa-building-o"></i> Store</label>
+                <select id="storeSwitcher" name="store_id" class="form-select form-select-sm" style="min-width: 170px" onchange="this.form.submit()">
+                  @foreach(\App\Models\Store::orderBy('name')->get(['id', 'name']) as $headerStore)
+                    <option value="{{ $headerStore->id }}" @selected(optional($currentStore)->id === $headerStore->id)>{{ strtoupper($headerStore->name) }}</option>
+                  @endforeach
+                </select>
+              </form>
+            @else
+              <span class="badge {{ $currentStore ? 'bg-primary' : 'bg-danger' }} p-2"><i class="fa fa-building-o"></i> {{ $currentStore ? strtoupper($currentStore->name) : 'NO STORE ASSIGNED' }}</span>
+            @endif
+          </li>
+        @endauth
         <li class="onhover-dropdown p-0">
           <a class="btn btn-primary-light" href="{{ route('logout') }}"><i data-feather="log-out"></i>Log out</a>
         </li>

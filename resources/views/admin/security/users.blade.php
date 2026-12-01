@@ -150,11 +150,13 @@
                                                 <i class="icofont icofont-settings-alt"></i> Actions
                                             </button>
                                             <ul class="dropdown-menu dropdown-menu-end">
+                                                @if($canManage)
                                                 <li>
                                                     <a class="dropdown-item" href="javascript:void(0)" data-bs-toggle="modal" data-bs-target="#approvalModal{{$user->id}}">
                                                         <i class="fa fa-tags"></i> Assign Store
                                                     </a>
                                                 </li>
+                                                @endif
                                                 @if($canManage)
                                                 <li>
                                                     <a class="dropdown-item" href="javascript:void(0)" data-bs-toggle="modal" data-bs-target="#roleModal{{$user->id}}">
@@ -238,6 +240,16 @@
                                         <option value="{{ $assignableRole }}">{{ $assignableRole }}</option>
                                     @endforeach
 								</select>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-form-label">Store</label>
+                                <select class="form-select" required name="store_id">
+                                    <option value="">--- Choose Store ---</option>
+                                    @foreach($Store as $s)
+                                        <option value="{{ $s->id }}" @selected((string) old('store_id') === (string) $s->id)>{{ strtoupper($s->name) }}</option>
+                                    @endforeach
+                                </select>
+                                <small class="text-muted">Cashiers only see and sell from this store.</small>
                             </div>
                         </div>
 
@@ -388,16 +400,16 @@
                                 <select class="form-select" required name="store_id">
                                 <option value="">--- Choose Store ---</option>
                                         @foreach ($Store as $s)
-                                    <option value='{{strtoupper($s->id)}}'>{{strtoupper($s->name)}}</option>
+                                    <option value="{{ $s->id }}" @selected((int) $user->office_location === (int) $s->id)>{{strtoupper($s->name)}}</option>
                                     @endforeach
 									</select>
-                                <i>Previous Store {{ $user->first_name }}</i>
+                                <i>Current store: {{ \App\Http\Controllers\Stock\ProductsController::storeName($user->office_location) }}. Cashiers only see and sell from their store.</i>
                                 <input type="hidden" name="user_id"value="{{$user->id}}">
 
                     </div>
                     <div class="modal-footer">
                 <button class="btn btn-secondary" type="button" data-bs-dismiss="modal" >Close</button>
-                <button class="btn btn-primary" type="submit" >Confirm & Discount</button>
+                <button class="btn btn-primary" type="submit" >Save Store</button>
                 </form>
             </div>
 

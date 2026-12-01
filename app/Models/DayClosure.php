@@ -76,13 +76,14 @@ class DayClosure extends Model
 			->first();
 	}
 
-	// Mbao (main store) lock that applies to this user — admins are never locked.
+	// End Day lock on the user's own store — admins are never locked.
 	public static function lockFor(?User $user)
 	{
 		if (!$user || $user->hasFullAccess()) {
 			return null;
 		}
 
-		return static::activeLock(optional(Store::mainStore())->id);
+		// End Day locks each store on its own: only the user's store matters.
+		return static::activeLock(Store::currentId($user));
 	}
 }

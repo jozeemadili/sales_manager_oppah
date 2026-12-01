@@ -7,6 +7,7 @@
 namespace App\Models;
 
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\InvoicePaymentDetail;
@@ -62,7 +63,25 @@ class Invoice extends Model
 		'total_invoice_amount',
 		'amount_paid',
 		'amount_remained',
+		'store_id',
 	];
+
+	// Invoices of the store the user works in (cashiers: own store only).
+	public function scopeForCurrentStore($query)
+	{
+		return $query->where('store_id', Store::currentId() ?? -1);
+	}
+
+	// Lists: admins see every store, everyone else only their own store.
+	public function scopeVisibleToUser($query)
+	{
+		return Auth::user() && Auth::user()->hasFullAccess() ? $query : $query->forCurrentStore();
+	}
+
+	public function store()
+	{
+		return $this->belongsTo(Store::class);
+	}
 
 	public function customer()
 	{

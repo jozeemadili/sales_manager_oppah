@@ -20,19 +20,17 @@ class CustomersController extends Controller
 {
     public function get()
     {
-        if(Auth::user()->email == 'jchaboma@oppah01.co.tz')
-        {
-            $Branch = Customer::where('company_id',Auth::user()->company_id)->orderBy('id','desc')->paginate(10);
-        }else{
-            $Branch = Customer::where('company_id',Auth::user()->company_id)->where('store_id',Auth::user()->office_location)->orderBy('id','desc')->paginate(10);
-        }
+        // Admins see every store's customers; cashiers only their own store's.
+        $Branch = Customer::where('company_id',Auth::user()->company_id)->visibleToUser()->orderBy('id','desc')->paginate(10);
             
            return view('admin.sales_management.customers-registration',['Branch' => $Branch]);
     }
     public function searchCustomer(Request $request)
     {
-        $loans_datails = Customer::query();
+        $loans_datails = Customer::query()->visibleToUser();
 
+        // Search conditions are grouped so the store limit above always applies.
+        $loans_datails->where(function ($loans_datails) use ($request) {
             // If all details are provided, prioritize finding an exact match for all details
             if (!empty($request->phone_number) && !empty($request->id_number) && !empty($request->cname)) {
                 $loans_datails->where('phone', $request->phone_number)
@@ -54,6 +52,7 @@ class CustomersController extends Controller
                 }
                 
             }
+        });
 
             $loans_datails = $loans_datails->orderBy('ID', 'desc')->paginate(10);
 
@@ -161,7 +160,7 @@ if ($request->filled('product_name')) {
             'status'          => 'Active',
             'created_at'      => now(),
             'created_by'      => intval(Auth::user()->id),
-            'store_id'      => intval(Auth::user()->office_location),
+            'store_id'      => Store::currentId(),
             
         ]);
         return redirect()->route('customers-management')->with('success', 'Customer With name <b>'.strtoupper($request->name).' </b> Successfully Registered  : ');
@@ -177,7 +176,7 @@ if ($request->filled('product_name')) {
     // }
     public function profile($id)
 {
-    $customer = Customer::findOrFail($id);
+    $customer = Customer::visibleToUser()->findOrFail($id);
 
     $invoices = Invoice::where('customer_id', $id)
         ->with('invoice_items', 'invoice_payment_details', 'Customer', 'User')
@@ -215,15 +214,15 @@ if ($request->filled('product_name')) {
     {
         if(Route::currentRouteName()=='invoices-pending')
         {
-            $Invoice= Invoice::where('status','Pending')->with('invoice_items')->get();
+            $Invoice= Invoice::visibleToUser()->where('status','Pending')->with('invoice_items')->get();
         }
         elseif(Route::currentRouteName()=='invoices-confermed')
         {
-            $Invoice= Invoice::where('status','Confirmed')->with('invoice_items')->get();
+            $Invoice= Invoice::visibleToUser()->where('status','Confirmed')->with('invoice_items')->get();
         }
         elseif(Route::currentRouteName()=='invoices-paid')
         {
-            $Invoice= Invoice::where('status','Paid')->with('invoice_items')->get();
+            $Invoice= Invoice::visibleToUser()->where('status','Paid')->with('invoice_items')->get();
         }
             
             
@@ -244,16 +243,21 @@ if ($request->filled('product_name')) {
     public function salesReport(Request $request)
     {
         [$from, $to] = $this->salesReportRange($request);
-        $mainStore = Store::mainStore();
-        $storeId = $request->input('store_id', $mainStore ? $mainStore->id : 'all');
-        $storeId = $storeId === 'all' || $storeId === '' ? null : (int) $storeId;
+        // Admins pick any store (default: their current store); cashiers are
+        // always limited to their own store, whatever the URL says.
+        if (Auth::user()->hasFullAccess()) {
+            $storeId = $request->input('store_id', Store::currentId() ?? 'all');
+            $storeId = $storeId === 'all' || $storeId === '' ? null : (int) $storeId;
+        } else {
+            $storeId = Store::currentId() ?? -1;
+        }
         $companyId = Auth::user()->company_id;
 
         // Filters on the invoice itself (date, store, status, customer).
         $invoiceFilter = function ($q) use ($request, $from, $to, $storeId, $companyId) {
             $q->when($companyId != 1, fn ($q) => $q->where('company_id', $companyId))
               ->when($from, fn ($q) => $q->whereBetween('invoice_date', [$from, $to]))
-              ->when($storeId, fn ($q) => $q->whereHas('customer', fn ($c) => $c->where('store_id', $storeId)))
+              ->when($storeId, fn ($q) => $q->where('store_id', $storeId))
               ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
               ->when($request->filled('customer_name'), fn ($q) => $q->whereHas('customer', fn ($c) => $c->where('name', 'like', '%'.$request->customer_name.'%')));
         };
@@ -297,7 +301,9 @@ if ($request->filled('product_name')) {
             ->sum('amount_paid');
 
         $sales = $rows->orderByDesc('sold_at')->orderByDesc('id')->paginate(50)->withQueryString();
-        $stores = Store::orderBy('name')->get(['id', 'name']);
+        $stores = Auth::user()->hasFullAccess()
+            ? Store::orderBy('name')->get(['id', 'name'])
+            : Store::whereKey($storeId)->get(['id', 'name']);
 
         return view('admin.sales_management.sales-report', compact(
             'sales', 'totalQty', 'totalAmount', 'amountReceived', 'quickSales', 'quickQty', 'stores', 'storeId'
@@ -313,7 +319,7 @@ if ($request->filled('product_name')) {
             ->join('invoices as inv', 'inv.id', '=', 'invoice_items.invoice_id')
             ->leftJoin('products as ip', 'ip.id', '=', 'invoice_items.product_id')
             ->leftJoin('customers as c', 'c.id', '=', 'inv.customer_id')
-            ->leftJoin('stores as ist', 'ist.id', '=', 'c.store_id')
+            ->leftJoin('stores as ist', 'ist.id', '=', 'inv.store_id')
             ->select([
                 DB::raw("'invoice' as source"), 'invoice_items.id as id', 'inv.id as invoice_id',
                 'ip.product_name as product_name', 'c.name as customer', 'ist.name as store',
