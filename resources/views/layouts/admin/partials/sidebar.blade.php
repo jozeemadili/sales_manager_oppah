@@ -101,6 +101,7 @@
                             </a>
                         </li>
                         <li><a href="{{route('sales-report-tuli')}}" class="{{routeActive('sales-report-tuli')}}">  - Sales</a></li>
+                        <li><a href="{{route('profit-report-tuli')}}" class="{{routeActive('profit-report-tuli')}}">  - Daily Profit</a></li>
                         <!-- <li><a href="#" class="#"> - Operate Sales</a></li>
                         <li><a href="#" class="#"> - Sales Report</a></li> -->
                         </ul>

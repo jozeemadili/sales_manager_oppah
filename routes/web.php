@@ -151,6 +151,7 @@ Route::group(['prefix' => 'v1/','middleware' => ['auth']], function()
     Route::post('edit/item/invoice/qty/tuli', [inventoryManagentController::class, 'EdititemInvoiceQty'])->name('edit-item-invoice-qty-tuli');
     Route::post('edit/item/invoice/tuli', [inventoryManagentController::class, 'EdititemInvoice'])->name('edit-item-invoice-price-tuli');
     Route::get('sales/report/tuli', [inventoryManagentController::class, 'salesReport'])->name('sales-report-tuli');
+    Route::get('profit/report/tuli', [\App\Http\Controllers\Tuli\TuliProfitReportController::class, 'index'])->name('profit-report-tuli');
 
     Route::get('/quick-sale', function () {
         return view('admin.tuli_sales_management.quick-sale');
