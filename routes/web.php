@@ -172,15 +172,15 @@ Route::group(['prefix' => 'v1/','middleware' => ['auth']], function()
     Route::get('expenses/daily', [DailyExpensesController::class, 'index'])->name('daily-expenses');
     Route::post('expenses/daily', [DailyExpensesController::class, 'store'])->name('daily-expenses-store');
     Route::post('expenses/daily/types', [DailyExpensesController::class, 'storeType'])->name('daily-expense-types-store');
-    Route::post('expenses/daily/{id}', [DailyExpensesController::class, 'update'])->name('daily-expenses-update');
-    Route::post('expenses/daily/{id}/delete', [DailyExpensesController::class, 'destroy'])->name('daily-expenses-delete');
+    Route::post('expenses/daily/{id}', [DailyExpensesController::class, 'update'])->name('daily-expenses-update')->whereNumber('id');
+    Route::post('expenses/daily/{id}/delete', [DailyExpensesController::class, 'destroy'])->name('daily-expenses-delete')->whereNumber('id');
 
     // Hardware daily expenses (own tables, hardware store)
     Route::get('expenses/daily/tuli', [\App\Http\Controllers\Tuli\TuliDailyExpensesController::class, 'index'])->name('daily-expenses-tuli');
     Route::post('expenses/daily/tuli', [\App\Http\Controllers\Tuli\TuliDailyExpensesController::class, 'store'])->name('daily-expenses-tuli-store');
     Route::post('expenses/daily/tuli/types', [\App\Http\Controllers\Tuli\TuliDailyExpensesController::class, 'storeType'])->name('daily-expense-types-tuli-store');
-    Route::post('expenses/daily/tuli/{id}', [\App\Http\Controllers\Tuli\TuliDailyExpensesController::class, 'update'])->name('daily-expenses-tuli-update');
-    Route::post('expenses/daily/tuli/{id}/delete', [\App\Http\Controllers\Tuli\TuliDailyExpensesController::class, 'destroy'])->name('daily-expenses-tuli-delete');
+    Route::post('expenses/daily/tuli/{id}', [\App\Http\Controllers\Tuli\TuliDailyExpensesController::class, 'update'])->name('daily-expenses-tuli-update')->whereNumber('id');
+    Route::post('expenses/daily/tuli/{id}/delete', [\App\Http\Controllers\Tuli\TuliDailyExpensesController::class, 'destroy'])->name('daily-expenses-tuli-delete')->whereNumber('id');
 
    
     
