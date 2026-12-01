@@ -119,6 +119,61 @@
 
 
 
+    <!-- Daily Expenses -->
+    <div class="row mb-4">
+        <div class="col-lg-4">
+            <div class="card income-card card-warning text-center">
+                <div class="card-body">
+                    <div class="round-box mb-2"><i class="icofont icofont-cur-dollar-minus" style="font-size:40px;"></i></div>
+                    <h5>{{ number_format($summary['expenses_today'], 2) }}</h5>
+                    <p>Daily Expenses (Today)</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card income-card card-secondary text-center">
+                <div class="card-body">
+                    <div class="round-box mb-2"><i class="icofont icofont-calendar" style="font-size:40px;"></i></div>
+                    <h5>{{ number_format($summary['expenses_month'], 2) }}</h5>
+                    <p>Daily Expenses ({{ now()->format('F') }})</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card income-card {{ $summary['net_today'] < 0 ? 'card-danger' : 'card-success' }} text-center">
+                <div class="card-body">
+                    <div class="round-box mb-2"><i class="icofont icofont-calculator-alt-2" style="font-size:40px;"></i></div>
+                    <h5>{{ number_format($summary['net_today'], 2) }}</h5>
+                    <p>Paid Today &minus; Expenses Today</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Daily Expenses by Type &mdash; {{ now()->format('F Y') }}</h5>
+            <a href="{{ route('daily-expenses-tuli') }}" class="btn btn-outline-primary btn-xs">Open Daily Expenses <i class="icofont icofont-arrow-right"></i></a>
+        </div>
+        <div class="card-body pt-2">
+            @if(count($expenseTypes))
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Type</th><th class="text-end">Entries</th><th class="text-end">Amount</th></tr></thead>
+                        <tbody>
+                            @foreach($expenseTypes as $et)
+                                <tr><td>{{ strtoupper($et['name']) }}</td><td class="text-end">{{ $et['entries'] }}</td><td class="text-end">{{ number_format($et['total'], 2) }}</td></tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot><tr class="fw-bold"><td>Total</td><td></td><td class="text-end">{{ number_format($summary['expenses_month'], 2) }}</td></tr></tfoot>
+                    </table>
+                </div>
+            @else
+                <p class="text-muted mb-0">No daily expenses recorded this month.</p>
+            @endif
+        </div>
+    </div>
+
     <!-- Sales Chart -->
 
     <div class="card">
