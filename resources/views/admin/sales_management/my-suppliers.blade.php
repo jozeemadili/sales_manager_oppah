@@ -46,6 +46,9 @@
                     </div>
                     <br />
 					@endif
+                    @unless($isAdmin)
+                    <div class="alert alert-light border mb-3"><i class="icofont icofont-building-alt"></i> Suppliers that delivered to <b>{{ strtoupper(optional($currentStore)->name ?? 'your store') }}</b>.</div>
+                    @endunless
                     <form method="GET" action="{{ route(Route::currentRouteName()) }}" class="mb-3">
                         <div class="input-group">
                             <input type="text" name="company_name" class="form-control" placeholder="Search by Company Name..." value="{{ request('company_name') }}">
@@ -63,6 +66,8 @@
 								<tr>
 									<th scope="col">#</th>
 									<th scope="col">Supplier Name</th>
+                                    <th scope="col">Deliveries</th>
+                                    <th scope="col">Last delivery</th>
                                                   
                                     
                                     <th scope="col">Action</th>
@@ -74,6 +79,8 @@
 								<tr>
 									<th scope="row">{{$loop->index + 1}}.</th>
 									<td><a href=""><small>{{strtoupper($user->company_name)}}</small></a></td>
+                                    <td>{{ $user->deliveries }}</td>
+                                    <td>{{ $user->last_delivery ? \Carbon\Carbon::parse($user->last_delivery)->format('d M Y') : '—' }}</td>
                                     
                                     <td>
                                     <div class="pull-left"> <a href='{!! Route('supplier-preview', ['name' => $user->company_name]) !!}' class='btn btn-outline-info btn-xs'> view </a>

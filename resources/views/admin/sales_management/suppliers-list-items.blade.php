@@ -58,6 +58,7 @@
                                     <th scope="col">Vihecle No</th>
                                     <th scope="col">Description</th>
                                     <th scope="col">Invetory Date</th>
+                                    <th scope="col">Store</th>
                                 
                                     <th scope="col">Status</th>
                                     <th scope="col">Created By</th>
@@ -73,8 +74,9 @@
                                     <td><a href=""><small>{{strtoupper($user->vihecle_no)}}</small></a></td>
                                     <td><a href=""><small>{{$user->description}}</small></a></td>
                                     <td><a href=""><small>{{$user->inventory_date}}</small></a></td>
+                                    <td>{{ strtoupper(optional($user->store)->name ?? '—') }}</td>
                                     <td>{{$user->status}}</td>
-                                    <td>{{$user->user->first_name}}</td>
+                                    <td>{{ optional($user->user)->first_name }}</td>
                                     <td>
                                     <div class="pull-right"> <a href='{!! Route('inventory-preview', ['id' => $user->id]) !!}' class='btn btn-outline-info btn-xs'> view </a>
                                     {{-- @if($user->status == 'Active')

@@ -161,6 +161,7 @@ Route::group(['prefix' => 'v1/','middleware' => ['auth']], function()
 
     Route::get('invetories/management', [CategoriesController::class, 'getInventories'])->name('invetories-management');
     Route::get('expenses/management', [CategoriesController::class, 'getExpensies'])->name('expenses-management');
+    Route::get('expenses/management/{id}/status/{status}', [CategoriesController::class, 'updateExpenseStatus'])->name('expense-status-update');
 
     // Mbao daily (running) expenses — separate from inventory expenses
     // Customer statement of unpaid invoices (screen + PDF reminder)

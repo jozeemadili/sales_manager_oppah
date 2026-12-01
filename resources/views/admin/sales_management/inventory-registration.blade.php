@@ -46,6 +46,24 @@
                     </div>
                     <br />
 					@endif
+                    @if($message = Session::get('warning'))
+                    <div class="alert alert-warning alert-dismissible fade show" role="alert">{!! $message !!}
+                    <button class="btn-close" type="button" data-bs-dismiss="alert" aria-label="Close"></button></div>
+                    @endif
+
+                    @if($isAdmin)
+                    <form method="GET" class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                        <label class="mb-0 fw-bold">Store</label>
+                        <select name="store_id" class="form-select form-select-sm" style="max-width:260px" onchange="this.form.submit()">
+                            <option value="">All stores</option>
+                            @foreach($companystore as $st)
+                                <option value="{{ $st->id }}" @selected((string) request('store_id') === (string) $st->id)>{{ strtoupper($st->name) }}</option>
+                            @endforeach
+                        </select>
+                    </form>
+                    @else
+                    <div class="alert alert-light border mb-3"><i class="icofont icofont-building-alt"></i> Showing deliveries received by <b>{{ strtoupper(optional($currentStore)->name ?? 'your store') }}</b> only.</div>
+                    @endif
 
                     <p>
                       <div class="table-responsive">
@@ -73,10 +91,10 @@
                                     <td><a href=""><small>{{strtoupper($user->vihecle_no)}}</small></a></td>
                                     <td><a href=""><small>{{$user->description}}</small></a></td>
                                     <td><a href=""><small>{{$user->inventory_date}}</small></a></td>
-                                    <td>{{$user->store->name}}</td>
+                                    <td><span class="badge bg-light text-dark border">{{ strtoupper(optional($user->store)->name ?? '—') }}</span></td>
                                     <td>{{$user->status}}</td>
                                     
-                                    <td>{{$user->user->first_name}}</td>
+                                    <td>{{ optional($user->user)->first_name }}</td>
                                     <td>
                                     <div class="pull-left"> <a href='{!! Route('inventory-preview', ['id' => $user->id]) !!}' class='btn btn-outline-info btn-xs'> view </a>
                                     @if($user->status == 'Active')
@@ -145,13 +163,16 @@
                                 <input class="form-control mt-2 d-none" type="text" id="manualCompanyInput" name="manual_company_name" placeholder="Enter new company name">
                             </div>
                             <div class="form-group">
-                                <label class="col-form-label">Select Store</label>
-                                <select class="form-control"  name="store_id" >
+                                <label class="col-form-label fw-bold">Store receiving this stock</label>
+                                <select class="form-select border-primary" name="store_id" id="inventoryStore" required onchange="showInventoryStore(this)">
                                     <option value="">-- Select Store --</option>
                                     @foreach($companystore as $store)
-                                        <option value="{{ $store->id }}">{{ $store->name }}</option>
+                                        <option value="{{ $store->id }}" @selected((string) old('store_id', optional($currentStore)->id) === (string) $store->id)>{{ strtoupper($store->name) }}</option>
                                     @endforeach
                                 </select>
+                                <div class="alert alert-primary py-2 mt-2 mb-0" id="inventoryStoreNote">
+                                    <i class="icofont icofont-info-circle"></i> The products on this delivery will go into the stock of <b id="inventoryStoreName">{{ strtoupper(optional($currentStore)->name ?? '...') }}</b>.
+                                </div>
                             </div>
                             <div class="form-group">
                                 <label class="col-form-label" > Vihecle Number</label>
@@ -251,6 +272,10 @@
     }
  </script>
  <script>
+    function showInventoryStore(sel) {
+        var name = sel.value ? sel.options[sel.selectedIndex].text : '...';
+        document.getElementById('inventoryStoreName').textContent = name;
+    }
     function handleCompanySelect(selectElement) {
         const manualInput = document.getElementById('manualCompanyInput');
     

@@ -14,7 +14,7 @@
     
     @slot('breadcrumb_action_buttons')
    @if($Inventory->status === 'Active')
-         <li><a href='{!! Route('send-stock', ['id' => $Inventory->id]) !!}' class='btn btn-outline-primary'>Send To Stock</a> </li>
+         <li><a href='{!! Route('send-stock', ['id' => $Inventory->id]) !!}' class='btn btn-outline-primary' onclick="return confirm('Send {{ count($AllProducts) }} product(s) into the stock of {{ strtoupper(optional($Inventory->store)->name) }}?')">Send To Stock</a> </li>
          <li><button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#newModal">New Product <i class="icofont icofont-plus-circle"></i></button></li>
          @else
          <li><a href='#' class='btn btn-outline-danger'>Request submitted to stock — product cannot be added</a> </li>
@@ -46,6 +46,17 @@
                     </div>
                     <br />
 					@endif
+                  @if($message = Session::get('error'))
+                    <div class="alert alert-danger alert-dismissible fade show" role="alert">{!! $message !!}
+                    <button class="btn-close" type="button" data-bs-dismiss="alert" aria-label="Close"></button></div>
+                  @endif
+                  @php $storeName = strtoupper(optional($Inventory->store)->name ?? 'No store'); @endphp
+                  <div class="alert alert-primary d-flex align-items-center gap-2 mb-3">
+                      <i class="icofont icofont-building-alt fs-4"></i>
+                      <div>Receiving store: <b class="fs-6">{{ $storeName }}</b>
+                          <div class="small">Everything on this delivery goes into the stock of {{ $storeName }}{{ $Inventory->status === 'Active' ? ' when you press Send To Stock' : '' }}.</div>
+                      </div>
+                  </div>
       <div class="row">
       <div class="row">
     <div class="col-md-6 mb-3">
@@ -59,6 +70,10 @@
                 <li class="list-group-item d-flex justify-content-between">
                     <span>Vihecle</span>
                     <strong> {{$Inventory->vihecle_no}}</strong>
+                </li>
+                <li class="list-group-item d-flex justify-content-between">
+                    <span>Store</span>
+                    <strong>{{ $storeName }}</strong>
                 </li>
                 <li class="list-group-item d-flex justify-content-between">
                     <span>Date Received</span>
@@ -155,9 +170,13 @@
                                 @foreach($Branch as $user)
 			<tr>
 									<th scope="row">{{$loop->index + 1}}.</th>
-									<td><a href=""><small>{{strtoupper($user->product_name)}}</small></a></td>
+									<td><small>{{strtoupper($user->product_name)}}</small>
+                                        @if($user->status == 'Waiting' && !in_array(mb_strtolower(trim($user->product_name)), $inStoreNames, true))
+                                            <br><span class="badge bg-warning text-dark">New to {{ $storeName }}</span>
+                                        @endif
+                                    </td>
                                     <td><a href=""><small>{{strtoupper($user->Category->name)}}</small></a></td>
-                                    <td><a href=""><small>{{strtoupper($user->Store->name)}}</small></a></td>
+                                    <td><small>{{ strtoupper(optional($user->store)->name ?? '—') }}</small></td>
                                     <td>{{$user->barcode}}</td>
                                     <td>{{number_format($user->qty, 2)}}</td>
                                     <td>{{number_format($user->qty_remained, 2)}}</td>
@@ -259,6 +278,25 @@
 
 
   @push('scripts')
+  <script>
+    function pickInvProduct(sel) {
+        var o = sel.options[sel.selectedIndex], hint = document.getElementById('invProductHint');
+        if (!o || !o.value) { hint.classList.add('d-none'); return; }
+        var store = @json($storeName);
+        if (o.dataset.in === '1') {
+            hint.className = 'alert alert-success py-2';
+            hint.innerHTML = '<b>' + o.value.toUpperCase() + '</b> is already in ' + store + ' (' + o.dataset.remained + ' remained). The quantity you enter will be added to it.';
+        } else {
+            hint.className = 'alert alert-warning py-2';
+            hint.innerHTML = '<b>' + o.value.toUpperCase() + '</b> is not yet in ' + store + ' (found in ' + o.dataset.stores.toUpperCase() + '). It will be created as a new product in ' + store + ' when you Send To Stock.';
+        }
+        var set = function (id, v) { var el = document.getElementById(id); if (el && v !== undefined && v !== '') el.value = v; };
+        set('invCategory', o.dataset.category);
+        set('invUnit', o.dataset.unit);
+        set('invBuy', o.dataset.buy);
+        set('invSell', o.dataset.sell);
+    }
+  </script>
   @endpush
 @endsection
 
@@ -267,21 +305,32 @@
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
             <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title">Produc Registration</h5>
+                <h5 class="modal-title">Add Product — {{ $storeName }}</h5>
                 <button class="btn-close btn-close-white" type="button" data-bs-dismiss="modal" aria-label="Close" ></button>
             </div>
             <div class="modal-body">
                 <form method="post" action="{{ Route('add-product-inventory') }}">
                     @csrf
+                    <div class="alert alert-primary py-2"><i class="icofont icofont-building-alt"></i> You are adding stock to <b>{{ $storeName }}</b>.</div>
+                    <div id="invProductHint" class="alert py-2 d-none"></div>
                     <div class="row">
                     <div class="col-lg-4">
                     <div class="form-group">
                             <label class="col-form-label"> Choose Product</label>
-                            <select class="form-control" required name="product_name">
-                            <option value="">--- Choose Product ---</option>  
-                                        @foreach ($Products as $st)
-                                    <option value='{{$st->product_name}}'>{{strtoupper($st->product_name)}} - Remained {{number_format($st->qty_remained, 2)}}</option>
+                            <select class="form-select" required name="product_name" id="invProduct" onchange="pickInvProduct(this)">
+                            <option value="">--- Choose Product ---</option>
+                                <optgroup label="Already in {{ $storeName }}">
+                                    @foreach ($Products->where('in_store', true) as $st)
+                                        <option value="{{ $st->name }}" data-in="1" data-stores="{{ implode(', ', $st->stores) }}" data-remained="{{ number_format($st->remained, 0) }}" data-category="{{ $st->category }}" data-unit="{{ $st->unit }}" data-buy="{{ $st->buy }}" data-sell="{{ $st->sell }}">{{ strtoupper($st->name) }} — remained {{ number_format($st->remained, 0) }}</option>
                                     @endforeach
+                                </optgroup>
+                                @if($Products->where('in_store', false)->count())
+                                <optgroup label="Not yet in {{ $storeName }} (from other stores)">
+                                    @foreach ($Products->where('in_store', false) as $st)
+                                        <option value="{{ $st->name }}" data-in="0" data-stores="{{ implode(', ', $st->stores) }}" data-category="{{ $st->category }}" data-unit="{{ $st->unit }}" data-buy="{{ $st->buy }}" data-sell="{{ $st->sell }}">{{ strtoupper($st->name) }} — NEW here (in {{ strtoupper(implode(', ', $st->stores)) }})</option>
+                                    @endforeach
+                                </optgroup>
+                                @endif
                             </select>
                         </div>
                     </div>
@@ -295,7 +344,7 @@
                     <div class="col-lg-4">
                         <div class="form-group">
                             <label class="col-form-label">Unit Of Measure</label>
-                            <input class="form-control" type="text" required name="unit_of_measuer" value="">
+                            <input class="form-control" type="text" required name="unit_of_measuer" id="invUnit" value="">
                         </div>
                     </div>
                    
@@ -308,14 +357,14 @@
                     <div class="col-lg-4">
                         <div class="form-group">
                             <label class="col-form-label">Purchasing Price</label>
-                            <input class="form-control" type="text" required name="purchasing_price" placeholder="Purchasing Price...">
+                            <input class="form-control" type="text" required name="purchasing_price" id="invBuy" placeholder="Purchasing Price...">
                         </div>
                     </div>
 
                     <div class="col-lg-4">
                         <div class="form-group">
                             <label class="col-form-label">Selling Price</label>
-                            <input class="form-control" type="text" required name="selling_price" placeholder="Selling Price...">
+                            <input class="form-control" type="text" required name="selling_price" id="invSell" placeholder="Selling Price...">
                         </div>
                     </div>
                     <div class="col-lg-4">
@@ -341,7 +390,7 @@
                     <div class="col-lg-4">
                         <div class="form-group">
                             <label class="col-form-label">Category</label>
-                            <select class="form-control" required name="category">
+                            <select class="form-control" required name="category" id="invCategory">
                             <option value="">--- Choose Category ---</option>  
                                         @foreach ($Categories as $cat)
                                     <option value='{{$cat->id}}'>{{strtoupper($cat->name)}} </option>

@@ -8,6 +8,7 @@ namespace App\Models;
 
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * Class Inventory
@@ -68,6 +69,21 @@ class Inventory extends Model
 {
     return $this->belongsTo(Store::class, 'store_id');
 }
+
+	// Lists: admins see every store, everyone else only their own store.
+	public function scopeVisibleToUser($query)
+	{
+		$query->where('inventories.company_id', Auth::user()->company_id);
+
+		return Auth::user()->hasFullAccess() ? $query : $query->where('inventories.store_id', Store::currentId() ?? -1);
+	}
+
+	// Can the logged-in user open / change this delivery?
+	public function isVisibleToUser()
+	{
+		return (int) $this->company_id === (int) Auth::user()->company_id
+			&& (Auth::user()->hasFullAccess() || (int) $this->store_id === (int) Store::currentId());
+	}
 
 	// Lines of stock received in this delivery.
 	public function items()

@@ -97,33 +97,69 @@ class ProductsController extends Controller
        
         return view('admin.sales_management.category-preview',['Products' => $Products,'AllProducts'=>$AllProducts]);
     }
+    // A delivery the logged-in user may work on (cashiers: own store only).
+    private function inventoryForUser($id)
+    {
+        $inventory = Inventory::with('store')->findOrFail($id);
+        abort_unless($inventory->isVisibleToUser(), 403, 'This delivery belongs to another store.');
+
+        return $inventory;
+    }
+
+    /**
+     * Products a delivery can receive: everything the company sells, one entry
+     * per product name. "in_store" tells whether the receiving store already
+     * has it; if not, Send To Stock creates it there.
+     */
+    private function receivableProducts(Inventory $inventory)
+    {
+        $all = Product::with('store:id,name')
+            ->where('company_id', $inventory->company_id)
+            ->whereIn('status', ['Active', 'Inactive'])
+            ->orderBy('product_name')
+            ->get();
+
+        return $all->groupBy(fn ($p) => mb_strtolower(trim($p->product_name)))
+            ->map(function ($rows) use ($inventory) {
+                $own = $rows->firstWhere('store_id', $inventory->store_id);
+                $ref = $own ?: $rows->sortByDesc('id')->first();
+
+                return (object) [
+                    'name'      => trim($ref->product_name),
+                    'in_store'  => (bool) $own,
+                    'remained'  => $own ? (float) $own->qty_remained : null,
+                    'stores'    => $rows->map(fn ($p) => optional($p->store)->name)->filter()->unique()->values()->all(),
+                    'category'  => $ref->category,
+                    'unit'      => $ref->unit_of_measuer,
+                    'buy'       => (float) $ref->purchasing_price,
+                    'sell'      => (float) $ref->selling_price,
+                ];
+            })
+            ->sortBy('name')
+            ->values();
+    }
+
     public function InventoryPreview($id) 
     {
         $barcodeValue = rand(1000000000, 9999999999);
 
-        // $Products = Product::where('status','Active')->get();
-        $Inventory = Inventory::find($id);
-        $Products = Product::where('status','Active')->where('store_id',$Inventory->store_id)->get();
-        $Branch = ProductsInventory::where('company_id',Auth::user()->company_id)->where('inventory_id',$id)->orderBy('id','desc')->paginate(10);
-        $stores = Store::where('company_id',Auth::user()->company_id)->where('status','Active')->orderBy('id','desc')->get();
-        $Categories = Category::where('company_id',Auth::user()->company_id)->where('status','Active')->orderBy('id','desc')->get();
-        // $Expense = Expense::where('company_id',Auth::user()->company_id)->where('status','Active')->orderBy('id','desc')->get();
-        $Expense = Expense::where('company_id',Auth::user()->company_id)->where('status','Active')->where('to_be_used','MBAO')->orderBy('id','desc')->get();
-        $ExpensesRecord = ExpensesRecord::where('company_id',Auth::user()->company_id)->where('inventory_id',$id)->orderBy('id','desc')->get();
+        $Inventory = $this->inventoryForUser($id);
+        $Products = $this->receivableProducts($Inventory);
+        $inStoreNames = $Products->where('in_store', true)->map(fn ($p) => mb_strtolower($p->name))->all();
 
-        $AllProducts = ProductsInventory::where('company_id',Auth::user()->company_id)->where('inventory_id',$id)->orderBy('id','desc')->get();
-        // dd($ExpensesRecord);
-           
-   
-        return view('admin.sales_management.inventory-preview',['Products' => $Products,'Inventory'=>$Inventory,'Branch'=>$Branch,'stores'=>$stores,'Categories'=>$Categories,'barcodeValue'=>$barcodeValue,'Expense'=>$Expense,'ExpensesRecord'=>$ExpensesRecord,'AllProducts'=>$AllProducts]);
+        $Branch = ProductsInventory::where('inventory_id',$id)->with(['store', 'user'])->orderBy('id','desc')->paginate(10);
+        $Categories = Category::where('company_id',Auth::user()->company_id)->where('status','Active')->orderBy('name')->get();
+        $Expense = Expense::where('company_id',Auth::user()->company_id)->where('status','Active')->where('to_be_used','MBAO')->orderBy('id','desc')->get();
+        $ExpensesRecord = ExpensesRecord::where('inventory_id',$id)->orderBy('id','desc')->get();
+
+        $AllProducts = ProductsInventory::where('inventory_id',$id)->orderBy('id','desc')->get();
+
+        return view('admin.sales_management.inventory-preview',['Products' => $Products,'inStoreNames' => $inStoreNames,'Inventory'=>$Inventory,'Branch'=>$Branch,'Categories'=>$Categories,'barcodeValue'=>$barcodeValue,'Expense'=>$Expense,'ExpensesRecord'=>$ExpensesRecord,'AllProducts'=>$AllProducts]);
     }
     public function SupplierPreview($name) 
     {
-        // dd($name);
-     
-        $Inventory = Inventory::where('company_name',$name)->paginate(10);
-           
-   
+        $Inventory = Inventory::visibleToUser()->with(['store', 'user'])->where('company_name',$name)->orderByDesc('inventory_date')->paginate(10);
+
         return view('admin.sales_management.suppliers-list-items',['Branch' => $Inventory]);
     }
     public function storePreview($id) 
@@ -212,6 +248,7 @@ class ProductsController extends Controller
     public function sendProductsTostock(Request $request)
 {
     $inventoryId = $request->id;
+    $this->inventoryForUser($inventoryId);
 
     $inventory = DB::table('inventories')->where('id', $inventoryId)->first();
 
@@ -226,8 +263,10 @@ class ProductsController extends Controller
             ->get();
 
         foreach ($records as $item) {
-            // Convert to array
+            // Convert to array; drop the inventory line's own id so the
+            // new product gets its own id (they are different tables).
             $itemArray = (array) $item;
+            unset($itemArray['id']);
 
             // Try to find existing product
             $existing = DB::table('products')
@@ -266,7 +305,9 @@ class ProductsController extends Controller
             ->update(['status' => 'submitted']);
     });
 
-    return redirect()->back()->with('success', 'Stock Submited successful.');
+    $storeName = DB::table('stores')->where('id', $inventory->store_id)->value('name');
+
+    return redirect()->back()->with('success', 'Stock sent to <b>' . e(strtoupper($storeName ?? 'the store')) . '</b> successfully.');
 }
 
 
@@ -439,9 +480,15 @@ class ProductsController extends Controller
     public function registerInventory(Request $request)
     {   
 		// 'expire_date',
+        $inventory = $this->inventoryForUser($request->inventory_id);
+
+        if ($inventory->status !== 'Active') {
+            return redirect()->back()->with('error', 'This delivery was already sent to stock; products cannot be added.');
+        }
+
         $request->validate([
-            // 'product_name' => 'required|string|max:255',
-            'qty' => 'required|integer',
+            'product_name' => 'required|string|max:255',
+            'qty' => 'required|integer|min:1',
             'category' => 'required|string|max:255',
             'barcode' => 'required|string|max:100|unique:products,barcode',
             'purchasing_price' => 'required|numeric',
@@ -454,10 +501,10 @@ class ProductsController extends Controller
             ->first();
 
         if ($existingProduct) {
-            return redirect()->back()->with('error', 'Product with name <b>' . strtoupper($request->product_name) . '</b> already exists in this inventory.');
+            return redirect()->back()->with('error', 'Product with name <b>' . e(strtoupper($request->product_name)) . '</b> already exists in this inventory.');
         }
-            
-        $inventory = Inventory::findOrFail($request->inventory_id);
+
+        $inStore = Product::where('store_id', $inventory->store_id)->where('product_name', $request->product_name)->exists();
 
             $user = ProductsInventory::create(   
                 [
@@ -477,18 +524,28 @@ class ProductsController extends Controller
                     'reg_at'                => date('Y-m-d H:i:s'),
                     'inventory_id'          => $request->inventory_id,
                 ]);
-                return redirect()->back()->with('success', 'Product With name <b>'.strtoupper($request->product_name).' </b> Successfully Registered  : ');
+                $storeName = strtoupper(optional($inventory->store)->name ?? 'the store');
+
+                return redirect()->back()->with('success', '<b>' . e(strtoupper($request->product_name)) . '</b> added for <b>' . e($storeName) . '</b>.'
+                    . ($inStore ? '' : ' It is new to ' . e($storeName) . ' and will be created there when you Send To Stock.'));
     }
     
     public function deleteUnsubmittedInventory($id, $status)
     {
-            Inventory::find($id)->delete();
+            $inventory = $this->inventoryForUser($id);
+            abort_unless($inventory->status === 'Active', 403, 'This delivery was already sent to stock.');
+
+            $inventory->delete();
             ProductsInventory::where('inventory_id', $id)->delete();
             return redirect()->back()->with('success', 'All related inventory data deleted successfully!');
     }
     public function deleteUnsubmittedProduct($id, $status)
     {
-            ProductsInventory::find($id)->delete();
+            $line = ProductsInventory::findOrFail($id);
+            $this->inventoryForUser($line->inventory_id);
+            abort_unless($line->status === 'Waiting', 403, 'This product was already sent to stock.');
+
+            $line->delete();
             return redirect()->back()->with('success', 'Product Deleted!');
     }
     public function register(Request $request)
@@ -550,6 +607,9 @@ class ProductsController extends Controller
     }
     public function registerNewExpenses(Request $request)
     {   
+        $this->inventoryForUser($request->inventory_id);
+        $request->validate(['expense_id' => 'required|integer', 'amount_used' => 'required|numeric|min:0']);
+
 		 // Check for duplicates based on expense_id and inventory_id
     $existingRecord = ExpensesRecord::where('expense_id', $request->expense_id)
         ->where('inventory_id', $request->inventory_id)

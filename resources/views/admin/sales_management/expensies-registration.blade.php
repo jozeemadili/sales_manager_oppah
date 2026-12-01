@@ -47,6 +47,9 @@
                     <br />
 					@endif
 
+                    <div class="alert alert-light border mb-3">
+                        <i class="icofont icofont-info-circle"></i> Expense types are shared by all stores. The amounts show what each store has recorded on its own deliveries{{ $isAdmin ? '' : ' — you only see '.strtoupper(optional($stores->first())->name ?? 'your store') }}.
+                    </div>
                     <p>
                       <div class="table-responsive">
                         @if(count($Branch)>0)
@@ -55,29 +58,36 @@
 								<tr>
 									<th scope="col">#</th>
 									<th scope="col"> Name</th>
-                    
+                                    @foreach($stores as $st)
+                                    <th scope="col" class="text-end">Used — {{ strtoupper($st->name) }}</th>
+                                    @endforeach
                                     <th scope="col">Status</th>
                                     <th scope="col">Created By</th>
+                                    @if($isAdmin)
                                     <th scope="col">Action</th>
+                                    @endif
 								</tr>
 							</thead>
 
 							<tbody>
                                 @foreach($Branch as $user)
 								<tr>
-									<th scope="row">{{$loop->index + 1}}.</th>
-									<td><a href=""><small>{{strtoupper($user->e_name)}}</small></a></td>
+									<th scope="row">{{ $Branch->firstItem() + $loop->index }}.</th>
+									<td><small>{{strtoupper($user->e_name)}}</small></td>
+                                    @foreach($stores as $st)
+                                    <td class="text-end">{{ number_format(optional($used->get($user->id))->get($st->id) ?? 0, 0) }}</td>
+                                    @endforeach
                                     <td>{{$user->status}}</td>
-                                    <td>{{$user->user->first_name}}</td>
+                                    <td>{{ optional($user->user)->first_name }}</td>
+                                    @if($isAdmin)
                                     <td>
-                                    <div class="pull-right"> <a href='{!! Route('inventory-preview', ['id' => $user->id]) !!}' class='btn btn-outline-info btn-xs'> view </a>
                                     @if($user->status == 'Active')
-                                    <div class="pull-right"> <a href='{!! Route('branch-status-update', ['id' => $user->id, 'status' => 'Inactive']) !!}' class='btn btn-outline-danger btn-xs'>Deactivate <i class="icofont icofont-ui-delete"></i></a></div>  
+                                    <a href='{!! Route('expense-status-update', ['id' => $user->id, 'status' => 'Inactive']) !!}' class='btn btn-outline-danger btn-xs' onclick="return confirm('Deactivate {{ strtoupper($user->e_name) }}? It will no longer be offered on deliveries.')">Deactivate</a>
                                     @else
-                                    <div class="pull-right"> <a href='{!! Route('branch-status-update', ['id' => $user->id, 'status' => 'Active']) !!}' class='btn btn-outline-info btn-xs'>Activate <i class="icofont icofont-ui-delete"></i></a></div>  
+                                    <a href='{!! Route('expense-status-update', ['id' => $user->id, 'status' => 'Active']) !!}' class='btn btn-outline-success btn-xs'>Activate</a>
                                     @endif
-                                    
-							</td>
+							        </td>
+                                    @endif
                                    	</tr>
                                 @endforeach
 							</tbody>
