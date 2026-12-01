@@ -68,4 +68,10 @@ class Inventory extends Model
 {
     return $this->belongsTo(Store::class, 'store_id');
 }
+
+	// Lines of stock received in this delivery.
+	public function items()
+	{
+		return $this->hasMany(ProductsInventory::class, 'inventory_id');
+	}
 }

@@ -40,7 +40,7 @@ class EnsureMbaoDayOpen
         'hotel-invoice-status-update', 'hotel-invoice-status-paid',
         'delete-unsubmited-invetory', 'delete-unsubmited-product',
         'edited-product-adminidtration', 'transfer-product-adminidtration',
-        'send-stock',
+        'send-stock', 'store-status-update',
     ];
 
     // Livewire components: every action blocked, or only the listed methods.

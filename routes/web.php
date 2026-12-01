@@ -115,6 +115,8 @@ Route::group(['prefix' => 'v1/','middleware' => ['auth']], function()
 
     //branches managemnt 
     Route::get('stores/management', [StoresController::class, 'get'])->name('stores-management');
+    Route::get('stores/{id}/details', [StoresController::class, 'show'])->whereNumber('id')->name('store-details');
+    Route::get('stores/{id}/status/{status}', [StoresController::class, 'updateStatus'])->whereNumber('id')->name('store-status-update');
     Route::post('add/stores', [StoresController::class, 'register'])->name('add-stores');
     Route::post('add/stores/tuli', [TuliStoresController::class, 'register'])->name('add-stores-tuli');
     Route::get('store/status/update/{id}/{status}', [TuliStoresController::class, 'updateUserStatus'])->name('store-status-update');

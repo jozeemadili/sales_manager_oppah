@@ -1,212 +1,174 @@
 @extends('layouts.admin.master')
 @section('title')
-{{ucfirst(str_replace('-',' ',Route::currentRouteName()))}}
+Stores
 @endsection
+
 @push('css')
-<link rel="stylesheet" type="text/css" href="{{ asset('assets/css/date-picker.css') }}">
+<style>
+    .store-card { border: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 18px rgba(15, 26, 40, .07); transition: transform .2s, box-shadow .2s; height: 100%; }
+    .store-card:hover { transform: translateY(-3px); box-shadow: 0 12px 30px rgba(15, 26, 40, .13); }
+    .store-card .store-head { background: linear-gradient(120deg, #2f4f7f, #4c73aa); color: #fff; padding: 20px 22px; position: relative; }
+    .store-card.inactive .store-head { background: linear-gradient(120deg, #6c757d, #9aa3ab); }
+    .store-card .store-head h5 { color: #fff; margin: 0 0 4px; font-weight: 700; letter-spacing: .02em; }
+    .store-card .store-head small { color: rgba(255,255,255,.85); }
+    .store-card .store-head .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .store-card .stat { padding: 12px 0; }
+    .store-card .stat .label { font-size: 11px; color: #6c757d; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
+    .store-card .stat .value { font-size: 19px; font-weight: 700; color: #1d2733; }
+    .store-card .stat .value.small-v { font-size: 16px; }
+    .store-card .alerts span { font-size: 12px; }
+    .store-card a.stretched { color: inherit; text-decoration: none; }
+    .store-card .card-footer { background: #f8fafc; border-top: 1px solid #eef1f5; }
+</style>
 @endpush
 
 @section('content')
   @component('components.breadcrumb')
     @slot('breadcrumb_title')
-      <h3>{{ucfirst(str_replace('-',' ',Route::currentRouteName()))}}</h3>
+      <h3>Stores</h3>
     @endslot
-
     @slot('breadcrumb_action_buttons')
-    <!-- <li><button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#searchModal">Search <i class="icofont icofont-search-alt-1"></i></button></li> -->
       @if(Auth::user()->hasFullAccess())
-        <li><button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#newModal">New <i class="icofont icofont-plus-circle"></i></button></li>
-    @endif
-
+        <li><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newModal"><i class="icofont icofont-plus-circle"></i> New Store</button></li>
+      @endif
     @endslot
-    
-    <li class="breadcrumb-item">{{ucfirst(explode('-', Route::currentRouteName())[0])}}</li>
-    <li class="breadcrumb-item active">{{ucfirst(explode('-', Route::currentRouteName())[1])}}</li>
+    <li class="breadcrumb-item">Inventory (mbao)</li>
+    <li class="breadcrumb-item active">Stores</li>
   @endcomponent
-  
+
   <div class="container-fluid">
-      <div class="row">
-          <div class="col-sm-12">
-              <div class="card">
+      @foreach ($errors->all() as $error)
+          <div class="alert alert-danger alert-dismissible fade show" role="alert">
+              <i class="icon-info-alt"></i> {{ $error }}
+              <button class="btn-close" type="button" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+      @endforeach
+      @if($message = Session::get('success'))
+          <div class="alert alert-success alert-dismissible fade show" role="alert">
+              <i class="icofont icofont-check-circled"></i> {!! $message !!}
+              <button class="btn-close" type="button" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+      @endif
 
-                  <div class="card-body">
-                  @foreach ($errors->all() as $error)
-                  <div class="alert alert-danger outline alert-dismissible fade show" role="alert">
-                    <i class="icon-info-alt txt-danger"></i>
-                        {{ $error }}
-                    <button class="btn-close" type="button" data-bs-dismiss="alert" aria-label="Close" data-bs-original-title="" title=""></button>
-                    </div>
-                  @endforeach
-                  
-                  @if($message = Session::get('success'))
-                    <div class="alert alert-success outline alert-dismissible fade show" role="alert">
-                    <i class="icofont icofont-check-circled"></i>
-                        {!! $message !!}
-                    <button class="btn-close" type="button" data-bs-dismiss="alert" aria-label="Close" data-bs-original-title="" title=""></button>
-                    </div>
-                    <br />
-					@endif
-
-                    <p>
-                      <div class="table-responsive">
-                        @if(count($Branch)>0)
-						<table class="table table-xs">
-							<thead>
-								<tr>
-									<th scope="col">#</th>
-									<th scope="col">Name</th>
-                                    <th scope="col">Physical Adderess</th>
-                                
-                                    <th scope="col">Status</th>
-                                    <th scope="col">Created By</th>
-                                    <th scope="col">Action</th>
-								</tr>
-							</thead>
-							<tbody>
-                                @foreach($Branch as $user)
-								<tr>
-                                <!-- SELECT `id`, ``, ``, `reg_by`, `reg_at`, `status`, `company_id` FROM `stores` WHERE 1 -->
-									<th scope="row">{{$loop->index + 1}}.</th>
-									<td><a href=""><small>{{strtoupper($user->name)}}</small></a></td>
-                                    <td><a href=""><small>{{strtoupper($user->physica_addres)}}</small></a></td>
-                                    <td>{{$user->status}}</td>
-                                    <td>{{$user->user->first_name}}</td>
-                                    <td>
-                                    <div class="pull-right"> <a href='{!! Route('store-preview', ['id' => $user->id]) !!}' class='btn btn-outline-info btn-xs'> view </a>
-                                    @if($user->status == 'Active')
-                                    <div class="pull-left"> <a href='{!! Route('branch-status-update', ['id' => $user->id, 'status' => 'Inactive']) !!}' class='btn btn-outline-danger btn-xs'>Deactivate <i class="icofont icofont-ui-delete"></i></a></div>  
-                                    @else
-                                    <div class="pull-left"> <a href='{!! Route('branch-status-update', ['id' => $user->id, 'status' => 'Active']) !!}' class='btn btn-outline-info btn-xs'>Activate <i class="icofont icofont-ui-delete"></i></a></div>  
-                                    @endif
-                                    
-							</td>
-                                   	</tr>
-                                @endforeach
-							</tbody>
-						</table>
-                        <br />
-                        {{ $Branch->links() }}
-
-                        @else 
-                        <div class="alert alert-danger outline alert-dismissible fade show" role="alert">
-                            <i class="icon-info-alt txt-danger"></i>
-								No Records Found yet
-                            <button class="btn-close" type="button" data-bs-dismiss="alert" aria-label="Close" ></button>
-                       	</div>
-                        @endif
-					</div>
-                      </p>
+      @if($Branch->isEmpty())
+          <div class="alert alert-light border">No stores found.</div>
+      @else
+      <div class="row g-4">
+          @foreach($Branch as $store)
+              @php($s = $stats[$store->id])
+              @php($money = fn ($v) => $v >= 1000000 ? number_format($v / 1000000, 1).'M' : number_format($v, 0))
+              <div class="col-lg-6">
+                  <div class="card store-card {{ $store->status === 'Active' ? '' : 'inactive' }}">
+                      <a class="stretched" href="{{ route('store-details', $store->id) }}">
+                          <div class="store-head">
+                              <h5><i class="icofont icofont-building-alt"></i> {{ strtoupper($store->name) }}</h5>
+                              <small><i class="icofont icofont-location-pin"></i> {{ $store->physica_addres ?: 'No address' }}</small>
+                              <div class="badges">
+                                  @if($store->status === 'Active')
+                                      <span class="badge bg-success">Active</span>
+                                  @else
+                                      <span class="badge bg-dark">Inactive</span>
+                                  @endif
+                                  @if($s['day_closed'])
+                                      <span class="badge bg-warning text-dark" title="Unlocks {{ $s['day_closed']['until'] }}">Day closed {{ $s['day_closed']['at'] }}</span>
+                                  @else
+                                      <span class="badge bg-light text-dark">Day open</span>
+                                  @endif
+                              </div>
+                          </div>
+                          <div class="card-body pb-2">
+                              <div class="row text-center">
+                                  <div class="col-4 stat border-end">
+                                      <div class="label">Stock value</div>
+                                      <div class="value">{{ $money($s['stock_value']) }}</div>
+                                  </div>
+                                  <div class="col-4 stat border-end">
+                                      <div class="label">Sales today</div>
+                                      <div class="value">{{ $money($s['sales_today']) }}</div>
+                                  </div>
+                                  <div class="col-4 stat">
+                                      <div class="label">Sales this month</div>
+                                      <div class="value">{{ $money($s['sales_month']) }}</div>
+                                  </div>
+                              </div>
+                              <div class="row text-center border-top">
+                                  <div class="col-3 stat">
+                                      <div class="label">Products</div>
+                                      <div class="value small-v">{{ number_format($s['products']) }}</div>
+                                  </div>
+                                  <div class="col-3 stat">
+                                      <div class="label">Pieces</div>
+                                      <div class="value small-v">{{ number_format($s['stock_qty']) }}</div>
+                                  </div>
+                                  <div class="col-3 stat">
+                                      <div class="label">Customers</div>
+                                      <div class="value small-v">{{ number_format($s['customers']) }}</div>
+                                  </div>
+                                  <div class="col-3 stat">
+                                      <div class="label">Staff</div>
+                                      <div class="value small-v">{{ number_format($s['staff']) }}</div>
+                                  </div>
+                              </div>
+                              <div class="alerts d-flex flex-wrap gap-2 pt-1 pb-2">
+                                  @if($s['unpaid'] > 0)
+                                      <span class="badge bg-light-danger text-danger border border-danger"><i class="icofont icofont-warning-alt"></i> Unpaid {{ number_format($s['unpaid'], 0) }} ({{ $s['unpaid_count'] }})</span>
+                                  @endif
+                                  @if($s['low_stock'] > 0)
+                                      <span class="badge bg-light-warning text-warning border border-warning">{{ $s['low_stock'] }} low stock</span>
+                                  @endif
+                                  @if($s['out_of_stock'] > 0)
+                                      <span class="badge bg-light text-secondary border">{{ $s['out_of_stock'] }} out of stock</span>
+                                  @endif
+                              </div>
+                          </div>
+                      </a>
+                      <div class="card-footer d-flex justify-content-between align-items-center py-2">
+                          <small class="text-muted">Added by {{ optional($store->user)->first_name ?? '—' }}{{ $store->reg_at ? ' on '.$store->reg_at->format('d M Y') : '' }}</small>
+                          <div class="d-flex gap-2 text-nowrap">
+                              <a href="{{ route('store-details', $store->id) }}" class="btn btn-primary btn-xs">Open store <i class="icofont icofont-arrow-right"></i></a>
+                              @if(Auth::user()->hasFullAccess())
+                                  @if($store->status === 'Active')
+                                      <a href="{{ route('store-status-update', ['id' => $store->id, 'status' => 'Inactive']) }}" class="btn btn-outline-danger btn-xs" onclick="return confirm('Deactivate {{ strtoupper($store->name) }}?')">Deactivate</a>
+                                  @else
+                                      <a href="{{ route('store-status-update', ['id' => $store->id, 'status' => 'Active']) }}" class="btn btn-outline-success btn-xs">Activate</a>
+                                  @endif
+                              @endif
+                          </div>
+                      </div>
                   </div>
               </div>
+          @endforeach
+      </div>
+      @endif
+  </div>
+
+  @if(Auth::user()->hasFullAccess())
+  <div class="modal fade" id="newModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog" role="document">
+          <div class="modal-content">
+              <form method="post" action="{{ route('add-stores') }}">
+                  @csrf
+                  <div class="modal-header bg-primary text-white">
+                      <h5 class="modal-title">New Store</h5>
+                      <button class="btn-close btn-close-white" type="button" data-bs-dismiss="modal" aria-label="Close"></button>
+                  </div>
+                  <div class="modal-body">
+                      <div class="form-group mb-3">
+                          <label class="col-form-label">Store name</label>
+                          <input class="form-control" type="text" value="{{ old('name') }}" required name="name" placeholder="e.g. OPPAH - MZINGA">
+                      </div>
+                      <div class="form-group">
+                          <label class="col-form-label">Physical address</label>
+                          <input class="form-control" type="text" value="{{ old('physica_addres') }}" required name="physica_addres" placeholder="e.g. Kongowe Mzinga, Dar es Salaam">
+                      </div>
+                  </div>
+                  <div class="modal-footer">
+                      <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Close</button>
+                      <button class="btn btn-primary" type="submit">Register Store</button>
+                  </div>
+              </form>
           </div>
       </div>
   </div>
-
- <!-- NEW MODAL START -->
- <div class="modal fade" id="newModal" tabindex="-1" aria-hidden="true" style="display: none;">
-    <div class="modal-dialog modal-lg" role="document">
-        <div class="modal-content">
-            <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title">Store Registration</h5>
-                <button class="btn-close btn-close-white" type="button" data-bs-dismiss="modal" aria-label="Close" ></button>
-            </div>
-            <div class="modal-body">
-                <form method="post" action="{{ Route('add-stores') }}">
-                    @csrf
-                    <div class="row">
-                        <div class="col-lg-12">
-                            <div class="form-group">
-                                <label class="col-form-label" >Stores Name</label>
-                                <input class="form-control" type="text" value="{{ old('branch_name') }}" required  name="name">
-                            </div>
-                            <div class="form-group">
-                                <label class="col-form-label" >Physical Addres</label>
-                                <input class="form-control" type="text" value="{{ old('branch_id') }}" required  name="physica_addres">
-                            </div>
-                        </div>
-                    </div>
-                
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-secondary" type="button" data-bs-dismiss="modal" >Close</button>
-                <button class="btn btn-primary" type="submit" >Confirm & Register</button>
-                </form>
-            </div>
-        </div>
-    </div>
-    </div>
-
-   <!-- SEARCH MODAL START -->
-   <div class="modal fade" id="searchModal" tabindex="-1" aria-hidden="true" style="display: none;">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header  bg-primary text-white">
-                <h5 class="modal-title">User Search</h5>
-                <button class="btn-close btn-close-white" type="button" data-bs-dismiss="modal" aria-label="Close" ></button>
-            </div>
-            <div class="modal-body">
-                <form method="post" action="{{ url()->current() }}">
-                    @csrf
-
-                    <div class="row">
-                        <div class="col-lg-12">
-                            <div class="form-group">
-                                <label class="col-form-label">Search By</label><br>
-                                <input type="radio" checked class="radio_animated" value="id_number" name="search_by" id="search_by" onChange="searchBy(this)"> Identity No.
-                                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-                                <input type="radio" class="radio_animated" value="phone_number" name="search_by" id="search_by" onChange="searchBy(this)"> Phone No.
-                                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-                                <input type="radio" class="radio_animated" value="name" name="search_by" id="search_by" onChange="searchBy(this)"> Name
-                            </div>
-                        </div>
-                        <div class="col-lg-12">
-                            <div class="form-group">
-                                <input class="form-control" type="text" value="{{ old('reference_number') }}" maxlength="20" required id="reference_number">
-                            </div>
-                        </div>
-                    </div>
-                
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-secondary" type="button" data-bs-dismiss="modal" >Close</button>
-                <button class="btn btn-primary" type="submit" >Search</button>
-                </form>
-            </div>
-        </div>
-    </div>
-    </div>
- <!-- SEARCH MODAL END -->
-
-  @push('scripts')
-  <script src="{{ asset('assets/js/datepicker/date-picker/datepicker.js') }}"></script>
-  <script src="{{ asset('assets/js/datepicker/date-picker/datepicker.en.js') }}"></script>
-  <script src="{{ asset('assets/js/datepicker/date-picker/datepicker.custom.js') }}"></script>
-  <script>
-    document.getElementById("reference_number").placeholder = "Enter user's ID Number ...";
-    document.getElementById('reference_number').name = 'id_number';
-    function searchBy(search_by)
-    {
-        if(search_by.value == "id_number")
-        {
-            document.getElementById("reference_number").type = "text";
-            document.getElementById("reference_number").placeholder = "Enter user's ID Number ...";
-            document.getElementById('reference_number').name = 'id_number';
-        }
-        else if(search_by.value == "phone_number")
-        {
-            document.getElementById("reference_number").maxlength = "9";
-            document.getElementById("reference_number").type = "number";
-            document.getElementById("reference_number").placeholder = "Enter user's Phone (e.g. 766192332) ...";
-            document.getElementById('reference_number').name = 'phone_number';
-            
-        }
-        else
-        {
-            document.getElementById("reference_number").type = "text";
-            document.getElementById("reference_number").placeholder = "Enter user's First Name or Middle Name or Last Name ...";
-            document.getElementById('reference_number').name = 'cname';
-        }
-    }
- </script>
-  @endpush
+  @endif
 @endsection
