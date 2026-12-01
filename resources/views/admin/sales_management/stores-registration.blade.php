@@ -1,6 +1,6 @@
 @extends('layouts.admin.master')
 @section('title')
-Stores
+{{ $archived ? 'Archived Stores' : 'Stores' }}
 @endsection
 
 @push('css')
@@ -25,15 +25,25 @@ Stores
 @section('content')
   @component('components.breadcrumb')
     @slot('breadcrumb_title')
-      <h3>Stores</h3>
+      <h3>{{ $archived ? 'Archived Stores' : 'Stores' }}</h3>
     @endslot
     @slot('breadcrumb_action_buttons')
       @if(Auth::user()->hasFullAccess())
-        <li><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newModal"><i class="icofont icofont-plus-circle"></i> New Store</button></li>
+        @if($archived)
+          <li><a class="btn btn-outline-primary" href="{{ route('stores-management') }}"><i class="icofont icofont-arrow-left"></i> Active stores</a></li>
+        @else
+          <li><a class="btn btn-outline-secondary me-2" href="{{ route('stores-archived') }}"><i class="icofont icofont-archive"></i> Archived stores ({{ $archivedCount }})</a></li>
+          <li><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newModal"><i class="icofont icofont-plus-circle"></i> New Store</button></li>
+        @endif
       @endif
     @endslot
     <li class="breadcrumb-item">Inventory (mbao)</li>
-    <li class="breadcrumb-item active">Stores</li>
+    @if($archived)
+      <li class="breadcrumb-item"><a href="{{ route('stores-management') }}">Stores</a></li>
+      <li class="breadcrumb-item active">Archived</li>
+    @else
+      <li class="breadcrumb-item active">Stores</li>
+    @endif
   @endcomponent
 
   <div class="container-fluid">
@@ -51,7 +61,7 @@ Stores
       @endif
 
       @if($Branch->isEmpty())
-          <div class="alert alert-light border">No stores found.</div>
+          <div class="alert alert-light border">{{ $archived ? 'No archived stores. Deactivated stores will appear here.' : 'No stores found.' }}</div>
       @else
       <div class="row g-4">
           @foreach($Branch as $store)
@@ -67,7 +77,7 @@ Stores
                                   @if($store->status === 'Active')
                                       <span class="badge bg-success">Active</span>
                                   @else
-                                      <span class="badge bg-dark">Inactive</span>
+                                      <span class="badge bg-dark">Archived</span>
                                   @endif
                                   @if($s['day_closed'])
                                       <span class="badge bg-warning text-dark" title="Unlocks {{ $s['day_closed']['until'] }}">Day closed {{ $s['day_closed']['at'] }}</span>
@@ -128,9 +138,9 @@ Stores
                               <a href="{{ route('store-details', $store->id) }}" class="btn btn-primary btn-xs">Open store <i class="icofont icofont-arrow-right"></i></a>
                               @if(Auth::user()->hasFullAccess())
                                   @if($store->status === 'Active')
-                                      <a href="{{ route('store-status-update', ['id' => $store->id, 'status' => 'Inactive']) }}" class="btn btn-outline-danger btn-xs" onclick="return confirm('Deactivate {{ strtoupper($store->name) }}?')">Deactivate</a>
+                                      <a href="{{ route('store-status-update', ['id' => $store->id, 'status' => 'Inactive']) }}" class="btn btn-outline-danger btn-xs" onclick="return confirm('Deactivate {{ strtoupper($store->name) }}? It will be moved to Archived stores.')">Deactivate</a>
                                   @else
-                                      <a href="{{ route('store-status-update', ['id' => $store->id, 'status' => 'Active']) }}" class="btn btn-outline-success btn-xs">Activate</a>
+                                      <a href="{{ route('store-status-update', ['id' => $store->id, 'status' => 'Active']) }}" class="btn btn-outline-success btn-xs" onclick="return confirm('Restore {{ strtoupper($store->name) }} to the active stores list?')">Restore</a>
                                   @endif
                               @endif
                           </div>

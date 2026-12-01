@@ -77,7 +77,7 @@
                 @csrf
                 <label for="storeSwitcher" class="me-2 mb-0 small text-muted text-nowrap"><i class="fa fa-building-o"></i> Store</label>
                 <select id="storeSwitcher" name="store_id" class="form-select form-select-sm" style="min-width: 170px" onchange="this.form.submit()">
-                  @foreach(\App\Models\Store::orderBy('name')->get(['id', 'name']) as $headerStore)
+                  @foreach(\App\Models\Store::where('status', 'Active')->orderBy('name')->get(['id', 'name']) as $headerStore)
                     <option value="{{ $headerStore->id }}" @selected(optional($currentStore)->id === $headerStore->id)>{{ strtoupper($headerStore->name) }}</option>
                   @endforeach
                 </select>

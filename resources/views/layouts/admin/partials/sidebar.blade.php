@@ -64,6 +64,9 @@
                         <a class="nav-link menu-title {{(request()->is('v1/products/*')) ? 'active' : ''}}" href="javascript:void(0)"><i data-feather="grid"></i><span>Inventory (mbao)</span></a>
                         <ul class="nav-submenu menu-content" style="display: {{ (request()->is('v1/products/*')) ? 'block' : '' }};">
                         <li><a href="{{route('stores-management')}}" class="{{routeActive('stores-management')}}">  - Stores</a></li>
+                        @if(Auth::user()->hasFullAccess())
+                        <li><a href="{{route('stores-archived')}}" class="{{routeActive('stores-archived')}}">  - Archived Stores</a></li>
+                        @endif
                         <li><a href="{{route('categories-management')}}" class="{{routeActive('categories-management')}}">  - Category</a></li>
                         <li><a href="{{route('invetories-management')}}" class="{{routeActive('invetories-management')}}">  - Invetories</a></li>
                         <li><a href="{{route('my-suppliers')}}" class="{{routeActive('my-suppliers')}}">  - My Suppliers</a></li>

@@ -25,17 +25,33 @@ class StoresController extends Controller
 
     public function get()
     {
-        $query = Store::where('company_id', Auth::user()->company_id)->with('user')->orderBy('name');
+        // Deactivated stores leave this list and appear under Archived stores.
+        $query = Store::where('company_id', Auth::user()->company_id)->where('status', 'Active')->with('user')->orderBy('name');
 
         // Cashiers only see their own store.
         if (!Auth::user()->hasFullAccess()) {
             $query->whereKey(Store::currentId() ?? -1);
         }
 
-        $Branch = $query->get();
-        $stats = $Branch->mapWithKeys(fn ($store) => [$store->id => $this->headlineStats($store)]);
+        return $this->storesPage($query->get(), false);
+    }
 
-        return view('admin.sales_management.stores-registration', ['Branch' => $Branch, 'stats' => $stats]);
+    // Archived (deactivated) stores - admins only; they can restore them here.
+    public function archived()
+    {
+        abort_unless(Auth::user()->hasFullAccess(), 403);
+
+        $stores = Store::where('company_id', Auth::user()->company_id)->where('status', '!=', 'Active')->with('user')->orderBy('name')->get();
+
+        return $this->storesPage($stores, true);
+    }
+
+    private function storesPage($Branch, $archived)
+    {
+        $stats = $Branch->mapWithKeys(fn ($store) => [$store->id => $this->headlineStats($store)]);
+        $archivedCount = Store::where('company_id', Auth::user()->company_id)->where('status', '!=', 'Active')->count();
+
+        return view('admin.sales_management.stores-registration', compact('Branch', 'stats', 'archived', 'archivedCount'));
     }
 
     /**
@@ -130,7 +146,11 @@ class StoresController extends Controller
         $store->status = $status;
         $store->save();
 
-        return redirect()->back()->with('success', 'Store <b>'.e(strtoupper($store->name)).'</b> is now '.$status.'.');
+        $name = '<b>'.e(strtoupper($store->name)).'</b>';
+
+        return $status === 'Active'
+            ? redirect()->route('stores-management')->with('success', 'Store '.$name.' restored. It is back on the stores list.')
+            : redirect()->route('stores-management')->with('success', 'Store '.$name.' deactivated and moved to <a href="'.route('stores-archived').'">Archived stores</a>.');
     }
 
     public function updateUserStatus(Request $request)
