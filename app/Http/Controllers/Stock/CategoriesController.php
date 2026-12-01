@@ -115,7 +115,11 @@ class CategoriesController extends Controller
     }
     public function registerInvetories(Request $request)
 {
-    abort_unless(Auth::user()->hasFullAccess(), 403);
+    // Cashiers can only receive stock into their own store.
+    if (!Auth::user()->hasFullAccess()) {
+        abort_unless(Store::currentId(), 403, 'Your account has no store. Ask an admin to assign one.');
+        $request->merge(['store_id' => Store::currentId()]);
+    }
 
     $request->validate([
         'company_name'   => 'required|string|max:255',

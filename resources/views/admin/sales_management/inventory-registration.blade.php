@@ -14,7 +14,7 @@
 
     @slot('breadcrumb_action_buttons')
     <!-- <li><button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#searchModal">Search <i class="icofont icofont-search-alt-1"></i></button></li> -->
-      @if(Auth::user()->hasFullAccess())
+      @if($isAdmin || $currentStore)
         <li><button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#newModal">New <i class="icofont icofont-plus-circle"></i></button></li>
     @endif
 
@@ -164,12 +164,18 @@
                             </div>
                             <div class="form-group">
                                 <label class="col-form-label fw-bold">Store receiving this stock</label>
+                                @if($isAdmin)
                                 <select class="form-select border-primary" name="store_id" id="inventoryStore" required onchange="showInventoryStore(this)">
                                     <option value="">-- Select Store --</option>
                                     @foreach($companystore as $store)
                                         <option value="{{ $store->id }}" @selected((string) old('store_id', optional($currentStore)->id) === (string) $store->id)>{{ strtoupper($store->name) }}</option>
                                     @endforeach
                                 </select>
+                                @else
+                                {{-- Cashiers: always their own store --}}
+                                <input type="hidden" name="store_id" value="{{ optional($currentStore)->id }}">
+                                <input class="form-control border-primary fw-bold" type="text" value="{{ strtoupper(optional($currentStore)->name) }}" readonly>
+                                @endif
                                 <div class="alert alert-primary py-2 mt-2 mb-0" id="inventoryStoreNote">
                                     <i class="icofont icofont-info-circle"></i> The products on this delivery will go into the stock of <b id="inventoryStoreName">{{ strtoupper(optional($currentStore)->name ?? '...') }}</b>.
                                 </div>
