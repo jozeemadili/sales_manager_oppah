@@ -47,6 +47,19 @@ class StoresTuli extends Model
 		'company_id'
 	];
 
+	/**
+	 * The hardware store for the logged-in user's company. Hardware has one
+	 * store; users.office_location holds the Mbao store, so it must not be
+	 * used to pick hardware products.
+	 */
+	public static function currentId()
+	{
+		return static::where('company_id', \Illuminate\Support\Facades\Auth::user()->company_id)
+			->where('status', 'Active')
+			->orderBy('id')
+			->value('id') ?? -1;
+	}
+
 	public function user()
 	{
 		return $this->belongsTo(User::class, 'reg_by');

@@ -196,7 +196,7 @@ class inventoryManagentController extends Controller
         
                 }
                 else{
-                    $Branch = ProductsTuli::where('company_id',Auth::user()->company_id)->where('store_id',Auth::user()->office_location)->orderBy('id','desc')->paginate(10);
+                    $Branch = ProductsTuli::where('company_id',Auth::user()->company_id)->where('store_id', \App\Models\StoresTuli::currentId())->orderBy('id','desc')->paginate(10);
         
                }
            return view('admin.tuli_sales_management.products-registration',['Branch' => $Branch,'Categories'=>$Categories,'stores'=>$stores,'barcodeValue'=>$barcodeValue]);

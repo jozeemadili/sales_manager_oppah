@@ -272,7 +272,7 @@ class OparateSales extends Component
                 $this->customer = null;
                 // $this->customers = Product::where('store_id',Auth::user()->office_location)->where('product_name', 'like', "%".strtolower($query)."%")->orWhere('barcode', 'like', "%".$query."%")->take(4)->get();
                 // $this->customers = ProductsTuli::where('store_id',Auth::user()->office_location)->where('status','Active')->where('product_name', 'like', "%".strtolower($query)."%")->take(4)->get();
-                $this->customers = ProductsTuli::where('store_id',Auth::user()->office_location)->where('status','Active')->where('product_name', 'like', "%".strtolower($query)."%")->take(4)->get();
+                $this->customers = ProductsTuli::where('store_id', \App\Models\StoresTuli::currentId())->where('status','Active')->where('product_name', 'like', "%".strtolower($query)."%")->take(4)->get();
        
        
             }

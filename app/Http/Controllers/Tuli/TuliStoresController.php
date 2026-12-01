@@ -17,7 +17,7 @@ class TuliStoresController extends Controller
             $Branch = StoresTuli::where('company_id',Auth::user()->company_id)->orderBy('id','desc')->paginate(10);
         }else
         {
-            $Branch = StoresTuli::where('company_id',Auth::user()->company_id)->where('id',Auth::user()->office_location)->orderBy('id','desc')->paginate(10);
+            $Branch = StoresTuli::where('company_id',Auth::user()->company_id)->where('id', \App\Models\StoresTuli::currentId())->orderBy('id','desc')->paginate(10);
         }
             
            return view('admin.tuli_sales_management.stores-registration',['Branch' => $Branch]);
