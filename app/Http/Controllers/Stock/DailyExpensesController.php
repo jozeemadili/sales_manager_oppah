@@ -77,11 +77,18 @@ class DailyExpensesController extends Controller
             'to' => $to->toDateString(),
             'storeId' => $storeId,
             'typeIds' => $typeIds,
-            'typeTotals' => count($typeIds) > 1
-                ? (clone $query)->reorder()->setEagerLoads([])->groupBy('expense_type_id')->get(['expense_type_id', \DB::raw('SUM(amount) as total')])
-                    ->map(fn ($r) => (object) ['name' => optional($this->typeModel::find($r->expense_type_id))->name, 'total' => $r->total])
-                    ->sortByDesc('total')->values()
-                : collect(),
+            // Where the money went: total per expense type for the period.
+            'byType' => (clone $query)->reorder()->setEagerLoads([])->groupBy('expense_type_id')
+                ->get(['expense_type_id', \DB::raw('SUM(amount) as total'), \DB::raw('COUNT(*) as entries')])
+                ->map(fn ($r) => (object) ['id' => $r->expense_type_id, 'name' => optional($this->typeModel::find($r->expense_type_id))->name, 'total' => (float) $r->total, 'entries' => $r->entries])
+                ->sortByDesc('total')->values(),
+            'todayTotal' => (float) $this->expenseModel::active()
+                ->where('company_id', $user->company_id)
+                ->where('store_id', $storeId)
+                ->where('expense_date', Carbon::today()->toDateString())
+                ->when(count($typeIds), fn ($q) => $q->whereIn('expense_type_id', $typeIds))
+                ->sum('amount'),
+            'periodDays' => $from->copy()->startOfDay()->diffInDays($to->copy()->startOfDay()) + 1,
             // Every type ever used (incl. inactive ones) so old entries can still be filtered.
             'filterTypes' => $this->typeModel::where('company_id', $user->company_id)->orderBy('name')->get(),
             'minDate' => $this->minDate()->toDateString(),
