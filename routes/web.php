@@ -63,6 +63,11 @@ Route::get('/website/img/{file}', function ($file) {
 
     return response()->file($path, ['Cache-Control' => 'public, max-age=604800']);
 })->where('file', 'truck-[0-9]+\\.jpg')->name('website-img');
+// Installable app (PWA). Must stay above the /{id} catch-all below.
+Route::get('/manifest.webmanifest', [\App\Http\Controllers\PwaController::class, 'manifest'])->name('pwa-manifest');
+Route::get('/sw.js', [\App\Http\Controllers\PwaController::class, 'serviceWorker'])->name('pwa-sw');
+Route::get('/offline', [\App\Http\Controllers\PwaController::class, 'offline'])->name('pwa-offline');
+Route::get('/pwa/{file}', [\App\Http\Controllers\PwaController::class, 'icon'])->where('file', '[a-z0-9\-]+\.png')->name('pwa-icon');
 Route::get('/{id}',[InvoiceController::class, 'download'])->name('free-quotation-download');
 Route::get('/l/{id}',[LogisticsController::class, 'download'])->name('free-ledger-download');
 // Customer statement opened from the QR code on a printed payment reminder (signed, no login)

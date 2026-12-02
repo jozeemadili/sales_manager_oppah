@@ -13,6 +13,7 @@
         <!-- Google font-->
         @includeIf('admin.authentication.partials.css')
         @livewireStyles
+    @include('layouts.pwa-head')
     </head>
     <body>
         <!-- Loader starts-->

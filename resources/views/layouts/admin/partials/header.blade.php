@@ -87,6 +87,9 @@
             @endif
           </li>
         @endauth
+        <li class="pwa-install d-none">
+          <button type="button" class="btn btn-success btn-sm" onclick="oppahInstall()" title="Install Oppah on this phone or computer"><i class="fa fa-download"></i> Install app</button>
+        </li>
         <li class="onhover-dropdown p-0">
           <a class="btn btn-primary-light" href="{{ route('logout') }}"><i data-feather="log-out"></i>Log out</a>
         </li>

@@ -18,6 +18,7 @@
     <!-- Font Awesome-->
     @includeIf('layouts.admin.partials.css')
     @livewireStyles
+    @include('layouts.pwa-head')
     @powerGridStyles
     <link rel="stylesheet" type="text/css" href="{{asset('assets/css/sweetalert2.css')}}">
     <style>
