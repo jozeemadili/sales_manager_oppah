@@ -171,6 +171,7 @@ Route::group(['prefix' => 'v1/','middleware' => ['auth']], function()
     Route::get('customers/{id}/statement/pdf', [CustomerStatementController::class, 'pdf'])->name('customer-statement-pdf');
 
     Route::get('expenses/daily', [DailyExpensesController::class, 'index'])->name('daily-expenses');
+    Route::get('profit/report', [\App\Http\Controllers\Stock\ProfitReportController::class, 'index'])->name('profit-report');
     Route::post('expenses/daily', [DailyExpensesController::class, 'store'])->name('daily-expenses-store');
     Route::post('expenses/daily/types', [DailyExpensesController::class, 'storeType'])->name('daily-expense-types-store');
     Route::post('expenses/daily/{id}', [DailyExpensesController::class, 'update'])->name('daily-expenses-update')->whereNumber('id');

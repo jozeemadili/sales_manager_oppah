@@ -1,6 +1,6 @@
 @extends('layouts.admin.master')
 @section('title')
-Daily Profit (Hardware)
+Daily Profit ({{ $moduleLabel }})
 @endsection
 
 @push('css')
@@ -20,12 +20,12 @@ Daily Profit (Hardware)
 @section('content')
   @component('components.breadcrumb')
     @slot('breadcrumb_title')
-      <h3>Daily Profit <small class="text-muted">— Hardware</small></h3>
+      <h3>Daily Profit <small class="text-muted">— {{ $moduleLabel }}{{ $storeName ? ' · '.$storeName : '' }}</small></h3>
     @endslot
     @slot('breadcrumb_action_buttons')
-      <li><a class="btn btn-outline-success" href="{{ route('profit-report-tuli', ['from' => $from, 'to' => $to, 'export' => 'csv']) }}"><i class="icofont icofont-download"></i> Export CSV</a></li>
+      <li><a class="btn btn-outline-success" href="{{ route($route, ['from' => $from, 'to' => $to, 'export' => 'csv']) }}"><i class="icofont icofont-download"></i> Export CSV</a></li>
     @endslot
-    <li class="breadcrumb-item">Inventory (hard ware)</li>
+    <li class="breadcrumb-item">{{ $breadcrumb }}</li>
     <li class="breadcrumb-item active">Daily Profit</li>
   @endcomponent
 
@@ -37,7 +37,7 @@ Daily Profit (Hardware)
   <div class="container-fluid">
       <div class="card">
           <div class="card-body">
-              <form method="get" action="{{ route('profit-report-tuli') }}" class="row g-2 align-items-end">
+              <form method="get" action="{{ route($route) }}" class="row g-2 align-items-end">
                   <div class="col-sm-3 col-6">
                       <label class="form-label mb-1">From</label>
                       <input type="date" name="from" value="{{ $from }}" class="form-control" max="{{ date('Y-m-d') }}">
@@ -48,10 +48,10 @@ Daily Profit (Hardware)
                   </div>
                   <div class="col-sm-6 d-flex flex-wrap gap-2">
                       <button class="btn btn-primary" type="submit"><i class="icofont icofont-search-1"></i> Show</button>
-                      <a class="btn btn-outline-secondary" href="{{ route('profit-report-tuli', ['from' => date('Y-m-d'), 'to' => date('Y-m-d'), 'day' => date('Y-m-d')]) }}">Today</a>
-                      <a class="btn btn-outline-secondary" href="{{ route('profit-report-tuli', ['from' => now()->subDays(6)->toDateString(), 'to' => date('Y-m-d')]) }}">Last 7 days</a>
-                      <a class="btn btn-outline-secondary" href="{{ route('profit-report-tuli') }}">This month</a>
-                      <a class="btn btn-outline-secondary" href="{{ route('profit-report-tuli', ['from' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(), 'to' => now()->subMonthNoOverflow()->endOfMonth()->toDateString()]) }}">Last month</a>
+                      <a class="btn btn-outline-secondary" href="{{ route($route, ['from' => date('Y-m-d'), 'to' => date('Y-m-d'), 'day' => date('Y-m-d')]) }}">Today</a>
+                      <a class="btn btn-outline-secondary" href="{{ route($route, ['from' => now()->subDays(6)->toDateString(), 'to' => date('Y-m-d')]) }}">Last 7 days</a>
+                      <a class="btn btn-outline-secondary" href="{{ route($route) }}">This month</a>
+                      <a class="btn btn-outline-secondary" href="{{ route($route, ['from' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(), 'to' => now()->subMonthNoOverflow()->endOfMonth()->toDateString()]) }}">Last month</a>
                   </div>
               </form>
               <small class="text-muted d-block mt-2">For one date, set From and To to the same day. Click a date in the table to see its products and expenses.</small>
@@ -73,7 +73,7 @@ Daily Profit (Hardware)
               <h5 class="mb-0">{{ \Carbon\Carbon::parse($day)->format('l, d M Y') }}
                   @if($dayRow) &mdash; Net profit <span class="{{ $cls($dayRow['net']) }}">{{ $m($dayRow['net']) }}</span>@endif
               </h5>
-              <a class="btn btn-light btn-xs" href="{{ route('profit-report-tuli', ['from' => $from, 'to' => $to]) }}">Close</a>
+              <a class="btn btn-light btn-xs" href="{{ route($route, ['from' => $from, 'to' => $to]) }}">Close</a>
           </div>
           <div class="card-body">
               <div class="row g-4">
@@ -147,7 +147,7 @@ Daily Profit (Hardware)
                                   @if($empty)
                                       {{ \Carbon\Carbon::parse($r['date'])->format('D d M Y') }}
                                   @else
-                                      <a class="day-link" href="{{ route('profit-report-tuli', ['from' => $from, 'to' => $to, 'day' => $r['date']]) }}">{{ \Carbon\Carbon::parse($r['date'])->format('D d M Y') }}</a>
+                                      <a class="day-link" href="{{ route($route, ['from' => $from, 'to' => $to, 'day' => $r['date']]) }}">{{ \Carbon\Carbon::parse($r['date'])->format('D d M Y') }}</a>
                                   @endif
                               </td>
                               <td class="text-end">{{ rtrim(rtrim(number_format($r['qty'], 2), '0'), '.') }}</td>
@@ -174,7 +174,7 @@ Daily Profit (Hardware)
                       </tfoot>
                   </table>
               </div>
-              <small class="text-muted">Sales value counts goods sold or invoiced on the day, paid or not (items still in a cart are not counted). Cost uses each product's current buying price. Daily expenses come from Hardware Daily Expenses.</small>
+              <small class="text-muted">Sales value counts goods sold or invoiced on the day, paid or not (items still in a cart are not counted). Cost uses each product's current buying price. Daily expenses come from {{ $moduleLabel }} Daily Expenses.{{ $storeNote }}</small>
           </div>
       </div>
   </div>
