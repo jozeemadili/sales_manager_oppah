@@ -7,6 +7,12 @@ Daily Expenses ({{ $moduleLabel }})
 <style>
     .day-card { transition: box-shadow .15s, transform .15s; cursor: pointer; }
     .day-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,.08); transform: translateY(-2px); }
+    .type-picker { position: relative; }
+    .type-picker summary { list-style: none; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .type-picker summary::-webkit-details-marker { display: none; }
+    .type-picker .type-list { position: absolute; z-index: 1050; left: 0; right: 0; top: 100%; background: #fff; border: 1px solid #dee2e6; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.12); max-height: 300px; overflow-y: auto; padding: 6px 0; }
+    .type-picker .type-list label { display: flex; align-items: center; gap: 8px; padding: 5px 12px; margin: 0; cursor: pointer; font-size: 13px; }
+    .type-picker .type-list label:hover { background: #f1f5fb; }
 </style>
 @endpush
 
@@ -56,12 +62,34 @@ Daily Expenses ({{ $moduleLabel }})
                         </div>
                         <div class="col-md-3">
                             <label class="col-form-label">Expense</label>
-                            <select class="form-select" name="type_id">
-                                <option value="">All expenses</option>
-                                @foreach($filterTypes as $type)
-                                    <option value="{{ $type->id }}" @selected((string) $typeId === (string) $type->id)>{{ strtoupper($type->name) }}</option>
-                                @endforeach
-                            </select>
+                            <details class="type-picker" id="typePicker">
+                                <summary class="form-select" id="typePickerLabel">{{ count($typeIds) ? count($typeIds).' selected' : 'All expenses' }}</summary>
+                                <div class="type-list">
+                                    <label class="border-bottom pb-2 mb-1"><input type="checkbox" class="form-check-input mt-0" id="typeAll" @checked(!count($typeIds))> <strong>All expenses</strong></label>
+                                    @foreach($filterTypes as $type)
+                                        <label><input type="checkbox" class="form-check-input mt-0 type-box" name="type_id[]" value="{{ $type->id }}" @checked(in_array((string) $type->id, $typeIds, true))> {{ strtoupper($type->name) }}</label>
+                                    @endforeach
+                                </div>
+                            </details>
+                            <script>
+                                (function () {
+                                    var picker = document.getElementById('typePicker');
+                                    var all = document.getElementById('typeAll');
+                                    var boxes = picker.querySelectorAll('.type-box');
+                                    var label = document.getElementById('typePickerLabel');
+                                    function refresh() {
+                                        var picked = Array.prototype.filter.call(boxes, function (b) { return b.checked; });
+                                        all.checked = picked.length === 0;
+                                        label.textContent = picked.length === 0 ? 'All expenses'
+                                            : picked.length <= 2 ? picked.map(function (b) { return b.parentNode.textContent.trim(); }).join(', ')
+                                            : picked.length + ' selected';
+                                    }
+                                    all.addEventListener('change', function () { boxes.forEach(function (b) { b.checked = false; }); refresh(); });
+                                    boxes.forEach(function (b) { b.addEventListener('change', refresh); });
+                                    document.addEventListener('click', function (e) { if (!picker.contains(e.target)) picker.removeAttribute('open'); });
+                                    refresh();
+                                })();
+                            </script>
                         </div>
                         <div class="col-md-3">
                             <label class="col-form-label">Store</label>
@@ -76,6 +104,13 @@ Daily Expenses ({{ $moduleLabel }})
                         <span><strong>Total for period:</strong> {{ \Carbon\Carbon::parse($from)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($to)->format('d M Y') }}</span>
                         <strong class="fs-5">{{ number_format($total, 0) }} TZS</strong>
                     </div>
+                    @if(count($typeIds) > 1)
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        @foreach($typeTotals as $t)
+                            <span class="badge bg-light text-dark border fs-6 fw-normal">{{ strtoupper($t->name) }}: <strong>{{ number_format($t->total, 0) }}</strong></span>
+                        @endforeach
+                    </div>
+                    @endif
 
                     <!-- Daily totals: click a card to see that day's entries -->
                     @if($days->count())

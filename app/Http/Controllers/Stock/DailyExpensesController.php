@@ -46,13 +46,15 @@ class DailyExpensesController extends Controller
         $to = $request->filled('to') ? Carbon::parse($request->to)->endOfDay() : Carbon::now()->endOfDay();
         $store = $this->mainStore();
         $storeId = $store->id;
+        // One or several expense types (type_id[]); an old single type_id link still works.
+        $typeIds = array_values(array_filter(array_map('strval', (array) $request->input('type_id', [])), 'ctype_digit'));
 
         $query = $this->expenseModel::active()
             ->with(['type', 'store', 'user'])
             ->where('company_id', $user->company_id)
             ->whereBetween('expense_date', [$from->toDateString(), $to->toDateString()])
             ->when($storeId !== 'all', fn ($q) => $q->where('store_id', $storeId))
-            ->when($request->filled('type_id'), fn ($q) => $q->where('expense_type_id', $request->type_id));
+            ->when(count($typeIds), fn ($q) => $q->whereIn('expense_type_id', $typeIds));
 
         $total = (clone $query)->sum('amount');
 
@@ -74,7 +76,12 @@ class DailyExpensesController extends Controller
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
             'storeId' => $storeId,
-            'typeId' => $request->input('type_id'),
+            'typeIds' => $typeIds,
+            'typeTotals' => count($typeIds) > 1
+                ? (clone $query)->reorder()->setEagerLoads([])->groupBy('expense_type_id')->get(['expense_type_id', \DB::raw('SUM(amount) as total')])
+                    ->map(fn ($r) => (object) ['name' => optional($this->typeModel::find($r->expense_type_id))->name, 'total' => $r->total])
+                    ->sortByDesc('total')->values()
+                : collect(),
             // Every type ever used (incl. inactive ones) so old entries can still be filtered.
             'filterTypes' => $this->typeModel::where('company_id', $user->company_id)->orderBy('name')->get(),
             'minDate' => $this->minDate()->toDateString(),
