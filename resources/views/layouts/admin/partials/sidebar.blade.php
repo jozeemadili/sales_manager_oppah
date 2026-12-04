@@ -190,6 +190,7 @@
                             <li><a href="{{route('security-user-profile')}}" class="{{routeActive('security-user-profile')}}"> - Your Profile</a></li>
                             @if(Auth::user()->hasFullAccess() )
                                 <li><a href="{{route('portal-users')}}" class="{{routeActive('portal-users')}}"> - System Users</a></li>
+                                <li><a href="{{route('app-notifications')}}" class="{{routeActive('app-notifications')}}"> - App Notifications</a></li>
                             @endif
                         </ul>
                     </li>   

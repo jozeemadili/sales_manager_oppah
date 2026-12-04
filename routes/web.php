@@ -340,6 +340,9 @@ Route::group(['prefix' => 'v1/','middleware' => ['auth']], function()
     Route::post('security/users/{id}/role', [PortalUsersController::class, 'updateRole'])->name('portal-users-update-role');
     Route::view('security/configurations', 'admin.security.configurations')->name('security-system-configurations');
     Route::view('security/configurations', 'admin.security.configurations')->name('security-system-configurations');
+    Route::get('security/notifications', [\App\Http\Controllers\PushNotificationsController::class, 'index'])->name('app-notifications');
+    Route::post('security/notifications/send', [\App\Http\Controllers\PushNotificationsController::class, 'send'])->name('app-notifications-send');
+    Route::post('security/notifications/test', [\App\Http\Controllers\PushNotificationsController::class, 'test'])->name('app-notifications-test');
     Route::view('security/audit', 'admin.security.audit')->name('security-system-audit-trail');
 
      //Products
