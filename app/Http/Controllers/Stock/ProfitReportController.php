@@ -33,6 +33,9 @@ class ProfitReportController extends Controller
     protected $csvPrefix = 'mbao-daily-profit';
     protected $topRoute = 'top-products';
 
+    // null = the current store; a list = these stores together (owner view).
+    protected $storeIds = null;
+
     public function __construct()
     {
         $this->middleware(function ($request, $next) {
@@ -47,15 +50,7 @@ class ProfitReportController extends Controller
         [$from, $to] = $this->period($request);
 
         $days = $this->dailyRows($from, $to);
-        $totals = [
-            'qty' => $days->sum('qty'),
-            'sales' => $days->sum('sales'),
-            'cost' => $days->sum('cost'),
-            'gross' => $days->sum('gross'),
-            'expenses' => $days->sum('expenses'),
-            'net' => $days->sum('net'),
-        ];
-        $totals['margin'] = $totals['sales'] > 0 ? $totals['net'] / $totals['sales'] * 100 : null;
+        $totals = $this->sumDays($days);
 
         if ($request->input('export') === 'csv') {
             return $this->csv($days, $totals, $from, $to);
@@ -198,7 +193,7 @@ class ProfitReportController extends Controller
 
         return DB::table($this->productsTable)
             ->where('status', 'Active')
-            ->where('store_id', $this->storeId())
+            ->tap(fn ($q) => $this->whereStore($q, 'store_id'))
             ->where('qty_remained', '>', 0)
             ->whereNotIn('id', $sold)
             ->orderByDesc(DB::raw('qty_remained * purchasing_price'))
@@ -246,6 +241,86 @@ class ProfitReportController extends Controller
         return [$from, $to];
     }
 
+    /** Staff app: totals and one row per day, newest first. */
+    public function report(Carbon $from, Carbon $to)
+    {
+        $days = $this->dailyRows($from, $to);
+        $totals = $this->sumDays($days);
+        $totals['margin'] = $totals['margin'] === null ? null : round($totals['margin'], 1);
+
+        return [
+            'from' => $from->toDateString(),
+            'to' => $to->toDateString(),
+            'totals' => $totals,
+            'days' => $days->map(fn ($d) => $d + ['margin' => $d['margin'] === null ? null : round($d['margin'], 1)])->all(),
+        ];
+    }
+
+    /** Staff app: what was sold and spent on one day. */
+    public function day($date)
+    {
+        $products = $this->salesQuery($date, $date)
+            ->groupBy('p.id', 'p.product_name', 'p.unit_of_measuer')
+            ->orderByDesc('sales')
+            ->get(['p.product_name', 'p.unit_of_measuer', DB::raw('SUM(s.quantity) as qty'), DB::raw('SUM(s.quantity * s.selling_price) as sales'), DB::raw('SUM(s.quantity * p.purchasing_price) as cost')]);
+
+        $expenses = $this->expensesQuery($date, $date)
+            ->join($this->expenseTypesTable.' as t', 't.id', '=', 'e.expense_type_id')
+            ->orderBy('e.id')
+            ->get(['t.name', 'e.amount', 'e.description']);
+
+        return [
+            'products' => $products->map(fn ($p) => [
+                'name' => $p->product_name,
+                'unit' => $p->unit_of_measuer,
+                'qty' => (float) $p->qty,
+                'sales' => (float) $p->sales,
+                'cost' => (float) $p->cost,
+                'profit' => (float) $p->sales - (float) $p->cost,
+            ])->all(),
+            'expenses' => $expenses->map(fn ($e) => [
+                'type' => $e->name,
+                'amount' => (float) $e->amount,
+                'description' => $e->description,
+            ])->all(),
+        ];
+    }
+
+    /** Look at several stores together (owner view); empty list = none. */
+    public function forStores(array $ids)
+    {
+        $this->storeIds = array_map('intval', $ids);
+
+        return $this;
+    }
+
+    /** Totals of the period: sales, cost, gross, expenses, net, margin. */
+    public function totals(Carbon $from, Carbon $to)
+    {
+        return $this->sumDays($this->dailyRows($from, $to));
+    }
+
+    protected function sumDays($days)
+    {
+        $totals = [
+            'qty' => $days->sum('qty'),
+            'sales' => $days->sum('sales'),
+            'cost' => $days->sum('cost'),
+            'gross' => $days->sum('gross'),
+            'expenses' => $days->sum('expenses'),
+            'net' => $days->sum('net'),
+        ];
+        $totals['margin'] = $totals['sales'] > 0 ? $totals['net'] / $totals['sales'] * 100 : null;
+
+        return $totals;
+    }
+
+    // The current store, or the stores given to forStores().
+    protected function whereStore($query, $column)
+    {
+        return $this->storeIds !== null ? $query->whereIn($column, $this->storeIds) : $query->where($column, $this->storeId());
+    }
+
     // Mbao: the current store (cashier = own store, admin = header switcher).
     protected function storeId()
     {
@@ -268,7 +343,7 @@ class ProfitReportController extends Controller
     // Sales of this store's products.
     protected function scopeSales($query)
     {
-        return $query->where('p.store_id', $this->storeId());
+        return $this->whereStore($query, 'p.store_id');
     }
 
     protected function salesQuery($from, $to)
@@ -284,7 +359,7 @@ class ProfitReportController extends Controller
         return DB::table($this->expensesTable.' as e')
             ->where('e.status', 'Active')
             ->where('e.company_id', Auth::user()->company_id)
-            ->where('e.store_id', $this->storeId())
+            ->tap(fn ($q) => $this->whereStore($q, 'e.store_id'))
             ->whereBetween('e.expense_date', [Carbon::parse($from)->toDateString(), Carbon::parse($to)->toDateString()]);
     }
 

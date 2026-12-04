@@ -280,15 +280,15 @@
                         <?php
 if (! isset($_instance)) {
     $html = \Livewire\Livewire::mount('sales-management.oparate-sales',['Customers_details'=>$Customers])->html();
-} elseif ($_instance->childHasBeenRendered('Z3NuTMG')) {
-    $componentId = $_instance->getRenderedChildComponentId('Z3NuTMG');
-    $componentTag = $_instance->getRenderedChildComponentTagName('Z3NuTMG');
+} elseif ($_instance->childHasBeenRendered('GHjWeJR')) {
+    $componentId = $_instance->getRenderedChildComponentId('GHjWeJR');
+    $componentTag = $_instance->getRenderedChildComponentTagName('GHjWeJR');
     $html = \Livewire\Livewire::dummyMount($componentId, $componentTag);
-    $_instance->preserveRenderedChild('Z3NuTMG');
+    $_instance->preserveRenderedChild('GHjWeJR');
 } else {
     $response = \Livewire\Livewire::mount('sales-management.oparate-sales',['Customers_details'=>$Customers]);
     $html = $response->html();
-    $_instance->logRenderedChild('Z3NuTMG', $response->id(), \Livewire\Livewire::getRootElementTagName($html));
+    $_instance->logRenderedChild('GHjWeJR', $response->id(), \Livewire\Livewire::getRootElementTagName($html));
 }
 echo $html;
 ?> 

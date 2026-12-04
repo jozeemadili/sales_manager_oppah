@@ -16,6 +16,7 @@
     <?php if ($__env->exists('layouts.admin.partials.css')) echo $__env->make('layouts.admin.partials.css', \Illuminate\Support\Arr::except(get_defined_vars(), ['__data', '__path']))->render(); ?>
     <?php echo \Livewire\Livewire::styles(); ?>
 
+    <?php echo $__env->make('layouts.pwa-head', \Illuminate\Support\Arr::except(get_defined_vars(), ['__data', '__path']))->render(); ?>
     <?php echo view('livewire-powergrid::assets.styles')->render(); ?>
     <link rel="stylesheet" type="text/css" href="<?php echo e(asset('assets/css/sweetalert2.css')); ?>">
     <style>
@@ -40,6 +41,20 @@
         <!-- Page Sidebar Ends-->
         <div class="page-body">
           <!-- Container-fluid starts-->
+          <?php if(auth()->guard()->check()): ?>
+            <?php $mbaoDayLock = \App\Models\DayClosure::lockFor(Auth::user()); ?>
+            <?php if($mbaoDayLock): ?>
+              <div class="container-fluid pt-3">
+                <div class="alert alert-warning mb-0">
+                  <i class="icofont icofont-lock"></i>
+                  <strong>Mbao day closed</strong> at <?php echo e($mbaoDayLock->closed_at->format('H:i')); ?>
+
+                  &mdash; you can only <strong>view</strong> until <?php echo e($mbaoDayLock->locked_until->format('d M Y H:i')); ?> (saa 12 asubuhi).
+                  Siku imefungwa &mdash; unaweza kuangalia tu.
+                </div>
+              </div>
+            <?php endif; ?>
+          <?php endif; ?>
           <?php echo $__env->yieldContent('content'); ?>
           <!-- Container-fluid Ends-->
         </div>

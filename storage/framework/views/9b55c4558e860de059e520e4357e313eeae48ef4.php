@@ -14,7 +14,7 @@
 
     <?php $__env->slot('breadcrumb_action_buttons'); ?>
     <!-- <li><button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#searchModal">Search <i class="icofont icofont-search-alt-1"></i></button></li> -->
-      <?php if(Auth::user()->role == 'ADMIN'): ?>
+      <?php if(Auth::user()->hasFullAccess()): ?>
         
     <?php endif; ?>
 
@@ -60,6 +60,7 @@
                                     <th scope="col">Vihecle No</th>
                                     <th scope="col">Description</th>
                                     <th scope="col">Invetory Date</th>
+                                    <th scope="col">Store</th>
                                 
                                     <th scope="col">Status</th>
                                     <th scope="col">Created By</th>
@@ -75,8 +76,9 @@
                                     <td><a href=""><small><?php echo e(strtoupper($user->vihecle_no)); ?></small></a></td>
                                     <td><a href=""><small><?php echo e($user->description); ?></small></a></td>
                                     <td><a href=""><small><?php echo e($user->inventory_date); ?></small></a></td>
+                                    <td><?php echo e(strtoupper(optional($user->store)->name ?? '—')); ?></td>
                                     <td><?php echo e($user->status); ?></td>
-                                    <td><?php echo e($user->user->first_name); ?></td>
+                                    <td><?php echo e(optional($user->user)->first_name); ?></td>
                                     <td>
                                     <div class="pull-right"> <a href='<?php echo Route('inventory-preview', ['id' => $user->id]); ?>' class='btn btn-outline-info btn-xs'> view </a>
                                     

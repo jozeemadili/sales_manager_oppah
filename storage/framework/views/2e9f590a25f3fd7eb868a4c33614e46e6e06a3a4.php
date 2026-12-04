@@ -43,7 +43,7 @@
     <?php $__env->slot('breadcrumb_action_buttons'); ?>
         <li>
             <button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#newModal">
-                New <i class="icofont icofont-plus-circle"></i>
+                New Logistics Deposit <i class="icofont icofont-plus-circle"></i>
             </button>
         </li>
     <?php $__env->endSlot(); ?>
@@ -74,12 +74,60 @@
 <div class="card">
     <div class="card-header">
         <h5>Bank Deposits</h5>
-    
-        <h6 class="text-success mt-2">
-            <strong>Total Deposits:</strong>
+
+        
+        <ul class="nav nav-pills mt-2">
+            <?php $__currentLoopData = ['logistics' => 'Logistics', 'mbao' => 'Mbao', 'all' => 'All']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $key => $label): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                <li class="nav-item me-2">
+                    <a class="nav-link <?php echo e($type === $key ? 'active' : 'border'); ?>" href="<?php echo e(request()->fullUrlWithQuery(['type' => $key, 'page' => null])); ?>">
+                        <?php echo e($label); ?> <span class="badge <?php echo e($type === $key ? 'bg-light text-dark' : 'bg-secondary'); ?> ms-1"><?php echo e(number_format($typeTotals[$key], 0)); ?></span>
+                    </a>
+                </li>
+            <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+        </ul>
+
+        <h6 class="text-success mt-3">
+            <strong>Total <?php echo e(['logistics' => 'Logistics', 'mbao' => 'Mbao', 'all' => 'All'][$type]); ?> Deposits<?php echo e(request()->anyFilled(['from', 'to', 'bank', 'account']) ? ' (filtered)' : ''); ?>:</strong>
             <?php echo e(number_format($totalDeposits, 2)); ?>
 
         </h6>
+        <?php if($type === 'mbao'): ?>
+            <small class="text-muted d-block">Mbao deposits are recorded from the Mbao dashboard (Balance card &rarr; Bank deposit).</small>
+        <?php endif; ?>
+
+        <form method="GET" action="<?php echo e(route('bank-deposit')); ?>" class="row g-2 align-items-end mt-2">
+            <input type="hidden" name="type" value="<?php echo e($type); ?>">
+            <div class="col-md-2">
+                <label class="small mb-0">From</label>
+                <input type="date" name="from" class="form-control" value="<?php echo e(request('from')); ?>">
+            </div>
+            <div class="col-md-2">
+                <label class="small mb-0">To</label>
+                <input type="date" name="to" class="form-control" value="<?php echo e(request('to')); ?>">
+            </div>
+            <div class="col-md-3">
+                <label class="small mb-0">Bank</label>
+                <select name="bank" class="form-control" onchange="this.form.account && (this.form.account.value = '')">
+                    <option value="">All banks</option>
+                    <?php $__currentLoopData = $banks; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $bank): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                        <option value="<?php echo e($bank); ?>" <?php if(strtoupper(trim(request('bank', ''))) === $bank): echo 'selected'; endif; ?>><?php echo e($bank); ?></option>
+                    <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="small mb-0">Account</label>
+                <select name="account" class="form-control">
+                    <option value="">All accounts</option>
+                    <?php $__currentLoopData = $accounts; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $account): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                        <option value="<?php echo e($account); ?>" <?php if(request('account') === $account): echo 'selected'; endif; ?>><?php echo e($account); ?></option>
+                    <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-primary w-100">Filter</button>
+                <a href="<?php echo e(route('bank-deposit', ['type' => $type])); ?>" class="btn btn-outline-secondary">Clear</a>
+            </div>
+        </form>
     </div>
     
 
@@ -89,8 +137,10 @@
         <thead>
             <tr>
                 <th>#</th>
+                <th>Type</th>
                 <th>Source / Origin </th>
                 <th>Bank Deposited</th>
+                <th>Account</th>
                 <th>Amount Deposited</th>
                 <th>Date Deposited</th>
                 <th>status</th>
@@ -102,8 +152,16 @@
         <?php $__currentLoopData = $deposits; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $deposit): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
             <tr>
                 <td><?php echo e($deposit->id); ?></td>
+                <td>
+                    <?php if($deposit->isMbao()): ?>
+                        <span class="badge bg-success">Mbao</span>
+                    <?php else: ?>
+                        <span class="badge bg-primary">Logistics</span>
+                    <?php endif; ?>
+                </td>
                 <td><?php echo e($deposit->deposit_origin); ?></td>
-                <td><?php echo e($deposit->bank_name); ?></td>
+                <td><?php echo e(strtoupper(trim($deposit->bank_name))); ?></td>
+                <td><?php echo e($deposit->account_number ?: '—'); ?></td>
                 <td><?php echo e(number_format($deposit->deposited_amount, 2)); ?></td>
                 <td><?php echo e($deposit->deposited_date->format('Y-m-d')); ?></td>
                 <td><?php echo e($deposit->status); ?></td>
@@ -124,7 +182,8 @@
                     <?php endif; ?>
                 </td>
                 <td>
-                    <?php if($deposit->status == 'Pending'): ?>
+                    
+                    <?php if($deposit->status == 'Pending' && !$deposit->isMbao()): ?>
                     <div class="pull-right">
                         <a href="<?php echo Route('delete-unsubmited-deposit', ['id' => $deposit->id, 'status' => 'Inactive']); ?>" 
                            class="btn btn-outline-danger btn-xs"
@@ -157,7 +216,7 @@
                 <?php echo csrf_field(); ?>
 
                 <div class="modal-header">
-                    <h5 class="modal-title">Add Bank Deposit</h5>
+                    <h5 class="modal-title">Add Logistics Bank Deposit</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
 

@@ -10,7 +10,7 @@
         <?php $__env->endSlot(); ?>
 
         <?php $__env->slot('breadcrumb_action_buttons'); ?>
-            <?php if(Auth::user()->role == 'ADMIN'): ?>
+            <?php if(Auth::user()->hasFullAccess()): ?>
                 <li>
                     <!-- <button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#newModal">
                         New <i class="icofont icofont-plus-circle"></i>
@@ -48,20 +48,28 @@
                             <input type="text" name="customer_name" class="form-control" value="<?php echo e(request('customer_name')); ?>">
                         </div>
                         <div class="col-md-3">
+                            <label>Date Of:</label>
+                            <select name="date_by" class="form-control">
+                                <option value="invoice" <?php echo e(request('date_by', 'invoice') === 'invoice' ? 'selected' : ''); ?>>Invoice date</option>
+                                <option value="payment" <?php echo e(request('date_by') === 'payment' ? 'selected' : ''); ?>>Payment date</option>
+                            </select>
+                            <small class="text-muted">Payment date = any payment received in the period.</small>
+                        </div>
+                        <div class="col-md-3">
                             <label>Filter By:</label>
                             <select id="filter_type" class="form-control">
                                 <option value="">Select Type</option>
-                                <option value="date">Date</option>
-                                <option value="month">Month</option>
+                                <option value="date" <?php echo e(request('start_date') ? 'selected' : ''); ?>>Date</option>
+                                <option value="month" <?php echo e(!request('start_date') && request('start_month') ? 'selected' : ''); ?>>Month</option>
                             </select>
                         </div>
-                        <div id="date_filter" class="col-md-3 d-none">
+                        <div id="date_filter" class="col-md-3 <?php echo e(request('start_date') ? '' : 'd-none'); ?>">
                             <label>Start Date:</label>
                             <input type="date" name="start_date" class="form-control" value="<?php echo e(request('start_date')); ?>">
                             <label>End Date:</label>
                             <input type="date" name="end_date" class="form-control" value="<?php echo e(request('end_date')); ?>">
                         </div>
-                        <div id="month_filter" class="col-md-3 d-none">
+                        <div id="month_filter" class="col-md-3 <?php echo e(!request('start_date') && request('start_month') ? '' : 'd-none'); ?>">
                             <label>Start Month:</label>
                             <input type="month" name="start_month" class="form-control" value="<?php echo e(request('start_month')); ?>">
                             <label>End Month:</label>

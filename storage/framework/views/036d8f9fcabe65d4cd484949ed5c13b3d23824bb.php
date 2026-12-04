@@ -1,6 +1,7 @@
 <?php $__env->startSection('title'); ?>
 <?php echo e(ucfirst(str_replace('-', ' ', Route::currentRouteName()))); ?>
 
+
 <?php $__env->stopSection(); ?>
 
 <?php $__env->startPush('css'); ?>
@@ -36,7 +37,7 @@
     <?php $__env->slot('breadcrumb_action_buttons'); ?>
 
     <?php if($TrucksRoute->status == 'Pending'): ?>
-    <li><a href='<?php echo Route('send-approve', ['id' => $TrucksRoute->id]); ?>' class='btn btn-outline-primary'>Send To Stock</a> </li>
+    <li><a href='<?php echo Route('send-approve', ['id' => $TrucksRoute->id]); ?>' class='btn btn-outline-primary' data-geo-link data-geo-url="<?php echo e(route('trip-location-store', $TrucksRoute->id)); ?>">Send To Stock</a> </li>
 
    
     <li>
@@ -199,6 +200,9 @@
                 <li class="nav-item" role="presentation">
                     <button class="nav-link" id="expense-tab" data-bs-toggle="tab" data-bs-target="#expenses" type="button" role="tab">Expenses</button>
                 </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="map-tab" data-bs-toggle="tab" data-bs-target="#tripMap" type="button" role="tab">&#128205; Map</button>
+                </li>
             </ul>
         </div>
 
@@ -317,6 +321,53 @@
                     </table>
                 </div>
             </div>
+        
+            <?php
+                $tripLocations = \App\Models\TripLocation::with('user')->where('route_id', $TrucksRoute->id)->orderByRaw('COALESCE(recorded_at, created_at)')->get();
+                $tripPoints = $tripLocations->filter->hasPosition()->map(fn ($l) => ['lat' => $l->latitude, 'lng' => $l->longitude, 'accuracy' => $l->accuracy_m, 'event' => $l->eventLabel(), 'tracking' => $l->event === 'tracking', 'by' => optional($l->user)->first_name, 'time' => $l->takenAt()->format('d M Y H:i')])->values();
+                $tripActions = $tripLocations->where('event', '!=', 'tracking');
+                $tripTrackPoints = $tripLocations->where('event', 'tracking')->count();
+            ?>
+            <div class="tab-pane fade" id="tripMap" role="tabpanel">
+                <?php $tripSilentSince = \App\Models\TripLocation::silentTrips()->get($TrucksRoute->id); ?>
+                <?php if($tripSilentSince): ?>
+                    <div class="alert alert-danger py-2">
+                        <strong>No signal</strong> from the driver's phone since <?php echo e($tripSilentSince->format('d M H:i')); ?> (<?php echo e($tripSilentSince->diffForHumans()); ?>).
+                    </div>
+                <?php endif; ?>
+                <?php if($tripPoints->count()): ?>
+                    <?php if($tripTrackPoints): ?>
+                        <div class="small text-muted mb-1">&#128241; <?php echo e($tripTrackPoints); ?> tracking points from the driver app (blue line).</div>
+                    <?php endif; ?>
+                    <div id="tripMapCanvas" style="height: 420px; border-radius: 6px;"></div>
+                <?php else: ?>
+                    <div class="alert alert-light border">No location recorded for this trip yet.</div>
+                <?php endif; ?>
+                <div class="table-responsive mt-3">
+                    <table class="table table-sm">
+                        <thead><tr><th>Time</th><th>Action</th><th>By</th><th>Location</th></tr></thead>
+                        <tbody>
+                            <?php $__empty_1 = true; $__currentLoopData = $tripActions; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $loc): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
+                            <tr>
+                                <td><?php echo e($loc->takenAt()->format('d M Y H:i')); ?></td>
+                                <td><?php echo e($loc->eventLabel()); ?></td>
+                                <td><?php echo e(optional($loc->user)->first_name); ?></td>
+                                <td>
+                                    <?php if($loc->hasPosition()): ?>
+                                        <a href="https://www.openstreetmap.org/?mlat=<?php echo e($loc->latitude); ?>&mlon=<?php echo e($loc->longitude); ?>#map=16/<?php echo e($loc->latitude); ?>/<?php echo e($loc->longitude); ?>" target="_blank"><?php echo e($loc->latitude); ?>, <?php echo e($loc->longitude); ?></a>
+                                        <small class="text-muted">(&plusmn;<?php echo e($loc->accuracy_m); ?> m)</small>
+                                    <?php else: ?>
+                                        <span class="badge bg-warning text-dark" title="<?php echo e($loc->status); ?>">No location: <?php echo e($loc->reason()); ?></span>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                            <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?>
+                            <tr><td colspan="4" class="text-center text-muted">Nothing recorded yet.</td></tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -324,6 +375,36 @@
 
 
 
+<?php echo $__env->make('admin.sales_management.partials.geo-capture', \Illuminate\Support\Arr::except(get_defined_vars(), ['__data', '__path']))->render(); ?>
+<?php if($tripPoints->count()): ?>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(function () {
+    var points = <?php echo json_encode($tripPoints, 15, 512) ?>;
+    var map = null;
+    function draw() {
+        if (map) { map.invalidateSize(); return; }
+        map = L.map('tripMapCanvas');
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+        var n = 0;
+        var latlngs = points.map(function (p) {
+            if (p.tracking) {
+                L.circleMarker([p.lat, p.lng], { radius: 3, color: '#1565c0', fillOpacity: 0.8 }).addTo(map).bindPopup(p.time);
+            } else {
+                n++;
+                L.marker([p.lat, p.lng]).addTo(map).bindPopup('<b>' + n + '. ' + p.event + '</b><br>' + p.time + '<br>' + (p.by || '') + '<br>&plusmn;' + p.accuracy + ' m');
+            }
+            return [p.lat, p.lng];
+        });
+        if (latlngs.length > 1) { L.polyline(latlngs, { color: '#1565c0', weight: 3, opacity: 0.7 }).addTo(map); }
+        map.fitBounds(L.latLngBounds(latlngs).pad(0.3), { maxZoom: 15 });
+    }
+    // The map lives in a hidden tab: draw it the first time the tab is shown.
+    document.getElementById('map-tab').addEventListener('shown.bs.tab', draw);
+})();
+</script>
+<?php endif; ?>
 <?php $__env->stopSection(); ?>
 
     <!-- NEW MODAL START -->
@@ -335,7 +416,7 @@
                     <button class="btn-close btn-close-white" type="button" data-bs-dismiss="modal" aria-label="Close" ></button>
                 </div>
                 <div class="modal-body">
-                    <form method="post" action="<?php echo e(Route('record-expense-truck')); ?>">
+                    <form method="post" action="<?php echo e(Route('record-expense-truck')); ?>" data-geo-event="expense">
                         <?php echo csrf_field(); ?>
                         <div class="row">
                         <div class="col-lg-6">
@@ -393,7 +474,7 @@
                 </div>
     
                 <div class="modal-body">
-                    <form method="post" action="<?php echo e(Route('record-route-plan')); ?>">
+                    <form method="post" action="<?php echo e(Route('record-route-plan')); ?>" data-geo-event="route_plan">
                         <?php echo csrf_field(); ?>
                         <div class="row">
                             <!-- FROM -->

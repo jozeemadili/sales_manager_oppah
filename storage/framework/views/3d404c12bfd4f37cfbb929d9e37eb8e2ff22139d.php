@@ -275,15 +275,15 @@
                         <?php
 if (! isset($_instance)) {
     $html = \Livewire\Livewire::mount('tuli-sales-management.oparate-sales',['Customers_details'=>$Customers])->html();
-} elseif ($_instance->childHasBeenRendered('p51AxvU')) {
-    $componentId = $_instance->getRenderedChildComponentId('p51AxvU');
-    $componentTag = $_instance->getRenderedChildComponentTagName('p51AxvU');
+} elseif ($_instance->childHasBeenRendered('fs4SLPw')) {
+    $componentId = $_instance->getRenderedChildComponentId('fs4SLPw');
+    $componentTag = $_instance->getRenderedChildComponentTagName('fs4SLPw');
     $html = \Livewire\Livewire::dummyMount($componentId, $componentTag);
-    $_instance->preserveRenderedChild('p51AxvU');
+    $_instance->preserveRenderedChild('fs4SLPw');
 } else {
     $response = \Livewire\Livewire::mount('tuli-sales-management.oparate-sales',['Customers_details'=>$Customers]);
     $html = $response->html();
-    $_instance->logRenderedChild('p51AxvU', $response->id(), \Livewire\Livewire::getRootElementTagName($html));
+    $_instance->logRenderedChild('fs4SLPw', $response->id(), \Livewire\Livewire::getRootElementTagName($html));
 }
 echo $html;
 ?> 

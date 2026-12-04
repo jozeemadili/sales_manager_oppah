@@ -14,7 +14,7 @@
 
     <?php $__env->slot('breadcrumb_action_buttons'); ?>
     <!-- <li><button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#searchModal">Search <i class="icofont icofont-search-alt-1"></i></button></li> -->
-      <?php if(Auth::user()->role == 'ADMIN'): ?>
+      <?php if(Auth::user()->hasFullAccess()): ?>
         <li><button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#newModal">New <i class="icofont icofont-plus-circle"></i></button></li>
     <?php endif; ?>
 
@@ -48,6 +48,9 @@
                     </div>
                     <br />
 					<?php endif; ?>
+                    <?php if (! ($isAdmin)): ?>
+                    <div class="alert alert-light border mb-3"><i class="icofont icofont-building-alt"></i> Suppliers that delivered to <b><?php echo e(strtoupper(optional($currentStore)->name ?? 'your store')); ?></b>.</div>
+                    <?php endif; ?>
                     <form method="GET" action="<?php echo e(route(Route::currentRouteName())); ?>" class="mb-3">
                         <div class="input-group">
                             <input type="text" name="company_name" class="form-control" placeholder="Search by Company Name..." value="<?php echo e(request('company_name')); ?>">
@@ -65,6 +68,8 @@
 								<tr>
 									<th scope="col">#</th>
 									<th scope="col">Supplier Name</th>
+                                    <th scope="col">Deliveries</th>
+                                    <th scope="col">Last delivery</th>
                                                   
                                     
                                     <th scope="col">Action</th>
@@ -76,6 +81,8 @@
 								<tr>
 									<th scope="row"><?php echo e($loop->index + 1); ?>.</th>
 									<td><a href=""><small><?php echo e(strtoupper($user->company_name)); ?></small></a></td>
+                                    <td><?php echo e($user->deliveries); ?></td>
+                                    <td><?php echo e($user->last_delivery ? \Carbon\Carbon::parse($user->last_delivery)->format('d M Y') : '—'); ?></td>
                                     
                                     <td>
                                     <div class="pull-left"> <a href='<?php echo Route('supplier-preview', ['name' => $user->company_name]); ?>' class='btn btn-outline-info btn-xs'> view </a>

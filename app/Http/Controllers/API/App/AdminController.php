@@ -1,0 +1,215 @@
+<?php
+
+namespace App\Http\Controllers\API\App;
+
+use App\Http\Controllers\Controller;
+use App\Models\BankDepositFile;
+use App\Services\HardwareProfit;
+use App\Services\OwnerDebts;
+use App\Services\OwnerOverview;
+use App\Services\TruckProfit;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * Owner (admin) screens of the staff app, Phase 4: the 360° view of Mbao
+ * (every store), Hardware and Trucks. Read-only; every number comes from
+ * the same code as the portal's reports (see OwnerOverview).
+ */
+class AdminController extends Controller
+{
+    const MODULES = ['all', 'mbao', 'hardware', 'trucks'];
+
+    public function __construct()
+    {
+        $this->middleware(function ($request, $next) {
+            abort_unless(Auth::user()->hasFullAccess(), 403, 'Only for admins. / Ni kwa wasimamizi tu.');
+
+            return $next($request);
+        });
+    }
+
+    /** Owner home: today (or a period) across every module, each store, alerts. */
+    public function overview(Request $request)
+    {
+        [$from, $to] = $this->period($request, Carbon::today());
+
+        return (new OwnerOverview())->overview($from, $to);
+    }
+
+    /** Mbao stores, for the store pickers. */
+    public function stores()
+    {
+        return ['stores' => (new OwnerOverview())->stores()->map(fn ($s) => ['id' => $s->id, 'name' => $s->name])->all()];
+    }
+
+    /** Maduka: every Mbao store today with debt, stock value and cashiers. */
+    public function storesToday()
+    {
+        return ['date' => Carbon::today()->toDateString(), 'stores' => (new OwnerOverview())->storesFull()];
+    }
+
+    /** One store: End Day figures, deposits with slips, open/closed. */
+    public function store($id)
+    {
+        return (new OwnerOverview())->storeDetail($id);
+    }
+
+    /** Reopen a store's closed day (the app asks the owner to confirm first). */
+    public function reopenDay($id)
+    {
+        return (new OwnerOverview())->reopenDay($id);
+    }
+
+    /** A bank slip photo or PDF of a deposit at a store the admin can see. */
+    public function slip($id)
+    {
+        $file = BankDepositFile::with('bank_deposist')->findOrFail($id);
+        $storeId = optional($file->bank_deposist)->store_id;
+        abort_unless($storeId && (new OwnerOverview())->stores()->contains('id', $storeId), 404);
+        abort_unless(Storage::disk('public')->exists($file->file_path), 404, 'Slip file missing. / Picha ya risiti haipo.');
+
+        return Storage::disk('public')->response($file->file_path);
+    }
+
+    /** Madeni: who owes what, oldest first. module=all|mbao|hardware, store, q. */
+    public function debts(Request $request)
+    {
+        $module = in_array($request->query('module'), OwnerDebts::MODULES, true) ? $request->query('module') : 'all';
+        $store = $module === 'hardware' ? null : $this->storeParam($request->query('store'));
+
+        return ['module' => $module, 'store' => $store] + (new OwnerDebts())->debtors($module, $store, $request->query('q', ''));
+    }
+
+    /** One customer's unpaid invoices and statement link. */
+    public function debtor($module, $id)
+    {
+        abort_unless(in_array($module, OwnerDebts::MODULES, true), 404);
+
+        return (new OwnerDebts())->debtor($module, (int) $id);
+    }
+
+    /**
+     * Daily Profit for one module or all of them. Mbao: one store (store=id)
+     * or every store (store empty). Same answer shape as hardware/profit.
+     */
+    public function profit(Request $request)
+    {
+        [$from, $to] = $this->period($request, Carbon::now()->startOfMonth());
+        $module = in_array($request->query('module'), self::MODULES, true) ? $request->query('module') : 'all';
+        $day = $this->date($request->query('day'));
+
+        if ($module === 'all') {
+            return $this->profitAll($from, $to, $day);
+        }
+
+        $report = $this->profitSource($module, $request->query('store'));
+        $data = $report->report($from, $to);
+        if ($day) {
+            $data['day'] = ['date' => $day->toDateString()] + $report->day($day->toDateString());
+        }
+
+        return $data + ['module' => $module];
+    }
+
+    /** Best sellers and best earners. Mbao: one store or every store. */
+    public function topProducts(Request $request)
+    {
+        [$from, $to] = $this->period($request, Carbon::now()->startOfMonth());
+        $source = $request->query('module') === 'hardware'
+            ? new HardwareProfit()
+            : (new OwnerOverview())->mbaoProfit($this->storeParam($request->query('store')));
+
+        return $source->topSummary($from, $to);
+    }
+
+    /* ------------------------------------------------------------- helpers */
+
+    private function profitSource($module, $store)
+    {
+        return match ($module) {
+            'hardware' => new HardwareProfit(),
+            'trucks' => new TruckProfit(),
+            default => (new OwnerOverview())->mbaoProfit($this->storeParam($store)),
+        };
+    }
+
+    /** The three modules added up per day, plus each module's totals. */
+    private function profitAll(Carbon $from, Carbon $to, ?Carbon $day)
+    {
+        $parts = [];
+        foreach (['mbao', 'hardware', 'trucks'] as $m) {
+            $parts[$m] = $this->profitSource($m, null)->report($from, $to);
+        }
+
+        $keys = ['sales', 'cost', 'gross', 'expenses', 'net'];
+        $days = collect($parts['mbao']['days'])->map(function ($row, $i) use ($parts, $keys) {
+            $out = ['date' => $row['date']];
+            foreach ($keys as $k) {
+                $out[$k] = $parts['mbao']['days'][$i][$k] + $parts['hardware']['days'][$i][$k] + $parts['trucks']['days'][$i][$k];
+            }
+            $out['margin'] = $out['sales'] > 0 ? round($out['net'] / $out['sales'] * 100, 1) : null;
+
+            return $out;
+        });
+
+        $totals = [];
+        foreach ($keys as $k) {
+            $totals[$k] = $days->sum($k);
+        }
+        $totals['margin'] = $totals['sales'] > 0 ? round($totals['net'] / $totals['sales'] * 100, 1) : null;
+
+        $data = [
+            'module' => 'all',
+            'from' => $from->toDateString(),
+            'to' => $to->toDateString(),
+            'totals' => $totals,
+            'by_module' => collect($parts)->map(fn ($p) => $p['totals'])->all(),
+            'days' => $days->all(),
+        ];
+
+        if ($day) {
+            $d = $day->toDateString();
+            $data['day'] = ['date' => $d, 'by_module' => collect($parts)->map(fn ($p) => collect($p['days'])->firstWhere('date', $d))->all()];
+        }
+
+        return $data;
+    }
+
+    // Default: $defaultFrom → today. At most 366 days.
+    private function period(Request $request, Carbon $defaultFrom)
+    {
+        $from = $this->date($request->query('from')) ?? $defaultFrom->copy()->startOfDay();
+        $to = $this->date($request->query('to')) ?? Carbon::today();
+        if ($to->lt($from)) {
+            [$from, $to] = [$to, $from];
+        }
+        if ($from->diffInDays($to) > 366) {
+            $from = $to->copy()->subDays(366);
+        }
+
+        return [$from, $to];
+    }
+
+    // A store the admin can see, or null for every store.
+    private function storeParam($store)
+    {
+        if (!ctype_digit((string) $store)) {
+            return null;
+        }
+        abort_unless((new OwnerOverview())->stores()->contains('id', (int) $store), 404, 'Store not found. / Stoo haipo.');
+
+        return (int) $store;
+    }
+
+    private function date($value)
+    {
+        try {
+            return $value ? Carbon::parse($value)->startOfDay() : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+}

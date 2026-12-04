@@ -143,11 +143,11 @@
                                     <th scope="col">barcode</th>
                                     <th scope="col">quantity Recorded</th>
                                     <th scope="col">quantity Remained</th>
-                                    <?php if(Auth::user()->role == 'ADMIN'): ?>
+                                    <?php if(Auth::user()->hasFullAccess()): ?>
                                     <th scope="col">purchasing price</th>
                                     <?php endif; ?>
                                     <th scope="col">selling price</th>
-                                    <?php if(Auth::user()->role == 'ADMIN'): ?>
+                                    <?php if(Auth::user()->hasFullAccess()): ?>
                                     <th scope="col"> Expected profit/loss</th>
                                     <?php endif; ?>
                                     
@@ -166,11 +166,11 @@
                                     <td><?php echo e($user->barcode); ?></td>
                                     <td><?php echo e(number_format($user->qty, 2)); ?></td>
                                     <td><?php echo e(number_format($user->qty_remained, 2)); ?></td>
-                                    <?php if(Auth::user()->role == 'ADMIN'): ?>
+                                    <?php if(Auth::user()->hasFullAccess()): ?>
                                     <td><?php echo e(number_format($user->purchasing_price, 2)); ?></td>
                                     <?php endif; ?>
                                     <td><?php echo e(number_format($user->selling_price, 2)); ?></td>
-                                    <?php if(Auth::user()->role == 'ADMIN'): ?>
+                                    <?php if(Auth::user()->hasFullAccess()): ?>
                                     <td style="color: <?php echo e(($user->qty * $user->selling_price) - ($user->qty * $user->purchasing_price)   < 0 ? 'red' : 'green'); ?>;">
                                         <?php echo e(number_format(($user->qty * $user->selling_price) - ($user->qty * $user->purchasing_price), 2)); ?>
 
@@ -287,15 +287,15 @@
                             <?php
 if (! isset($_instance)) {
     $html = \Livewire\Livewire::mount('product-search')->html();
-} elseif ($_instance->childHasBeenRendered('PsZCa7v')) {
-    $componentId = $_instance->getRenderedChildComponentId('PsZCa7v');
-    $componentTag = $_instance->getRenderedChildComponentTagName('PsZCa7v');
+} elseif ($_instance->childHasBeenRendered('wDboe5s')) {
+    $componentId = $_instance->getRenderedChildComponentId('wDboe5s');
+    $componentTag = $_instance->getRenderedChildComponentTagName('wDboe5s');
     $html = \Livewire\Livewire::dummyMount($componentId, $componentTag);
-    $_instance->preserveRenderedChild('PsZCa7v');
+    $_instance->preserveRenderedChild('wDboe5s');
 } else {
     $response = \Livewire\Livewire::mount('product-search');
     $html = $response->html();
-    $_instance->logRenderedChild('PsZCa7v', $response->id(), \Livewire\Livewire::getRootElementTagName($html));
+    $_instance->logRenderedChild('wDboe5s', $response->id(), \Livewire\Livewire::getRootElementTagName($html));
 }
 echo $html;
 ?>

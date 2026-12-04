@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../admin/admin_shared.dart';
 import '../api.dart';
 import '../i18n.dart';
 import '../mbao/shared.dart';
@@ -8,11 +9,18 @@ import '../session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
-/// Hardware Daily Profit: sales − cost of the goods sold − daily expenses,
-/// the same numbers as the portal's Daily Profit page. One day shows what
-/// was sold and spent; a longer period lists the days (tap one to open it).
+/// Daily Profit: sales − cost of the goods sold − daily expenses, the same
+/// numbers as the portal's Daily Profit page. One day shows what was sold and
+/// spent; a longer period lists the days (tap one to open it).
+///
+/// Hardware cashiers see Hardware. Owners (admin: true) switch between all
+/// businesses, Mbao (every store or one), Hardware and Trucks.
 class ProfitScreen extends StatefulWidget {
-  const ProfitScreen({super.key});
+  final bool admin;
+  final String module;
+  final int? storeId;
+
+  const ProfitScreen({super.key, this.admin = false, this.module = 'all', this.storeId});
 
   @override
   State<ProfitScreen> createState() => _ProfitScreenState();
@@ -20,13 +28,41 @@ class ProfitScreen extends StatefulWidget {
 
 enum _Period { today, yesterday, week, month }
 
+/// Where the numbers come from and what to call them.
+class _Source {
+  final bool admin;
+  final String module;
+  final int? storeId;
+
+  const _Source(this.admin, this.module, this.storeId);
+
+  String get path => admin ? 'admin/profit' : 'hardware/profit';
+
+  Map<String, String> params(String from, String to, {String? day}) => {
+        'from': from,
+        'to': to,
+        'day': ?day,
+        if (admin) 'module': module,
+        if (admin && storeId != null) 'store': '$storeId',
+      };
+
+  bool get trucks => module == 'trucks';
+  String get salesLabel => tr(trucks ? 'trip_income' : 'sales_value');
+  String get costLabel => tr(trucks ? 'route_cost' : 'goods_cost');
+  String get expensesLabel => tr(trucks ? 'trip_expenses' : 'expenses_title');
+}
+
 class _ProfitScreenState extends State<ProfitScreen> {
   _Period _period = _Period.today;
+  late String _module = widget.module;
+  late int? _storeId = widget.storeId;
   Map<String, dynamic>? _data;
   bool _loading = true;
   String? _error;
 
   static final _fmt = DateFormat('yyyy-MM-dd');
+
+  _Source get _source => _Source(widget.admin, widget.admin ? _module : 'hardware', _module == 'mbao' ? _storeId : null);
 
   (DateTime, DateTime) get _range {
     final now = DateUtils.dateOnly(DateTime.now());
@@ -43,6 +79,7 @@ class _ProfitScreenState extends State<ProfitScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.admin) AdminStores.load().then((_) => mounted ? setState(() {}) : null).catchError((_) => null);
     _load();
   }
 
@@ -53,11 +90,7 @@ class _ProfitScreenState extends State<ProfitScreen> {
     });
     final (from, to) = _range;
     try {
-      final res = await Session.api.get('hardware/profit', {
-        'from': _fmt.format(from),
-        'to': _fmt.format(to),
-        if (_oneDay) 'day': _fmt.format(from),
-      });
+      final res = await Session.api.get(_source.path, _source.params(_fmt.format(from), _fmt.format(to), day: _oneDay ? _fmt.format(from) : null));
       if (mounted) setState(() => _data = res);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -66,12 +99,18 @@ class _ProfitScreenState extends State<ProfitScreen> {
     }
   }
 
-  void _setPeriod(_Period p) {
-    setState(() => _period = p);
+  void _set({_Period? period, String? module, int? store, bool clearStore = false}) {
+    setState(() {
+      if (period != null) _period = period;
+      if (module != null) _module = module;
+      if (store != null || clearStore) _storeId = store;
+      if (module != null || store != null || clearStore) _data = null;
+    });
     _load();
   }
 
   Future<void> _openDay(String date) async {
+    final source = _source;
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -81,7 +120,7 @@ class _ProfitScreenState extends State<ProfitScreen> {
         expand: false,
         initialChildSize: 0.75,
         maxChildSize: 0.95,
-        builder: (context, scroll) => _DaySheet(date: date, scroll: scroll),
+        builder: (context, scroll) => _DaySheet(date: date, scroll: scroll, source: source),
       ),
     );
   }
@@ -91,27 +130,55 @@ class _ProfitScreenState extends State<ProfitScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(tr('profit_title'))),
       body: Column(children: [
+        if (widget.admin)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            child: Row(children: [
+              for (final m in ['all', 'mbao', 'hardware', 'trucks']) ...[
+                ChoiceChip(
+                  avatar: Icon(moduleIcons[m], size: 18),
+                  showCheckmark: false,
+                  label: Text(moduleName(m)),
+                  selected: _module == m,
+                  onSelected: (_) => _set(module: m),
+                ),
+                const SizedBox(width: 8),
+              ],
+            ]),
+          ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
           child: Row(children: [
             for (final p in _Period.values) ...[
-              ChoiceChip(label: Text(tr('period_${p.name}')), selected: _period == p, onSelected: (_) => _setPeriod(p)),
+              ChoiceChip(label: Text(tr('period_${p.name}')), selected: _period == p, onSelected: (_) => _set(period: p)),
               const SizedBox(width: 8),
             ],
           ]),
         ),
+        if (widget.admin && _module == 'mbao')
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: StorePickerChip(storeId: _storeId, onChanged: (id) => id == null ? _set(clearStore: true) : _set(store: id)),
+            ),
+          ),
         Expanded(child: Loader(loading: _loading, error: _error, onRetry: _load, child: _data == null ? const SizedBox() : _body())),
       ]),
     );
   }
 
   Widget _body() {
+    final src = _source;
     final t = Map<String, dynamic>.from(_data!['totals'] ?? {});
     final net = (t['net'] as num? ?? 0).toDouble();
     final sales = (t['sales'] as num? ?? 0).toDouble();
     final day = _data!['day'] == null ? null : Map<String, dynamic>.from(_data!['day']);
-    final days = List<Map<String, dynamic>>.from(_data!['days'] ?? []).where((d) => (d['sales'] as num) > 0 || (d['expenses'] as num) > 0).toList();
+    final days = List<Map<String, dynamic>>.from(_data!['days'] ?? []).where((d) => (d['sales'] as num) != 0 || (d['expenses'] as num) != 0 || (d['cost'] as num) != 0).toList();
+    final byModule = _data!['by_module'] == null ? null : Map<String, dynamic>.from(_data!['by_module']);
+    final trucks = List<Map<String, dynamic>>.from(_data!['trucks'] ?? []);
     final good = net >= 0;
 
     return RefreshIndicator(
@@ -135,7 +202,7 @@ class _ProfitScreenState extends State<ProfitScreen> {
             Text(sales == 0 && net == 0 ? tr('no_sales_yet') : tr(good ? 'verdict_profit' : 'verdict_loss'),
                 style: const TextStyle(color: Colors.white70, fontSize: 15)),
             Text('${tr('tsh')} ${money(net.abs())}', style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900)),
-            Text(tr('profit_formula'), style: const TextStyle(color: Colors.white70, fontSize: 13)),
+            Text(tr(src.trucks ? 'trucks_formula' : 'profit_formula'), style: const TextStyle(color: Colors.white70, fontSize: 13)),
             if (t['margin'] != null) ...[
               const SizedBox(height: 8),
               Text('${tr('margin')}: ${t['margin']}%', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
@@ -147,16 +214,36 @@ class _ProfitScreenState extends State<ProfitScreen> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Column(children: [
-              Line(tr('sales_value'), money(t['sales']), hint: tr('sales_value_hint'), color: OppahTheme.green),
-              Line(tr('goods_cost'), '− ${money(t['cost'])}', hint: tr('goods_cost_hint')),
+              if (src.trucks) Line(tr('trips'), '${t['trips'] ?? 0}'),
+              Line(src.salesLabel, money(t['sales']), hint: src.trucks || _module == 'all' ? null : tr('sales_value_hint'), color: OppahTheme.green),
+              Line(src.costLabel, '− ${money(t['cost'])}', hint: src.trucks || _module == 'all' ? null : tr('goods_cost_hint')),
               Line(tr('gross_profit'), money(t['gross']), bold: true),
-              Line(tr('expenses_title'), '− ${money(t['expenses'])}', color: OppahTheme.red),
+              Line(src.expensesLabel, '− ${money(t['expenses'])}', color: OppahTheme.red),
               const Divider(),
               Line(tr('net_profit'), money(net), bold: true, color: good ? OppahTheme.green : OppahTheme.red),
             ]),
           ),
         ),
-        if (day != null) ..._dayDetail(day),
+        if (byModule != null) ...[
+          const SizedBox(height: 18),
+          Text(tr('by_business'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          _moduleLines(byModule, onTap: (m) => _set(module: m)),
+        ],
+        if (trucks.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          Text(tr('by_truck'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          for (final tr_ in trucks)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.local_shipping_outlined, color: OppahTheme.green),
+                title: Text('${tr_['plate']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text('${tr('trips')}: ${tr_['trips']} · ${tr('trip_income')} ${money(tr_['sales'])}'),
+                trailing: Text(money(tr_['net']),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: (tr_['net'] as num) >= 0 ? OppahTheme.green : OppahTheme.red)),
+              ),
+            ),
+        ],
+        if (day != null) ..._dayDetail(day, src),
         if (!_oneDay) ...[
           const SizedBox(height: 18),
           Text(tr('by_day'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
@@ -166,7 +253,7 @@ class _ProfitScreenState extends State<ProfitScreen> {
               child: ListTile(
                 onTap: () => _openDay('${d['date']}'),
                 title: Text(DateFormat('EEE dd/MM').format(DateTime.parse('${d['date']}')), style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${tr('sales_value')} ${money(d['sales'])} · ${tr('expenses_title')} ${money(d['expenses'])}'),
+                subtitle: Text('${src.salesLabel} ${money(d['sales'])} · ${src.expensesLabel} ${money(d['expenses'])}'),
                 trailing: Text(money(d['net']),
                     style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: (d['net'] as num) >= 0 ? OppahTheme.green : OppahTheme.red)),
               ),
@@ -177,8 +264,45 @@ class _ProfitScreenState extends State<ProfitScreen> {
   }
 }
 
-/// What was sold (with profit per product) and spent on one day.
-List<Widget> _dayDetail(Map<String, dynamic> day) {
+/// Net profit of each business (owner view of "all").
+Widget _moduleLines(Map<String, dynamic> byModule, {ValueChanged<String>? onTap}) => Card(
+      child: Column(children: [
+        for (final m in ['mbao', 'hardware', 'trucks'])
+          if (byModule[m] != null)
+            ListTile(
+              onTap: onTap == null ? null : () => onTap(m),
+              leading: Icon(moduleIcons[m], color: OppahTheme.green),
+              title: Text(moduleName(m), style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text('${tr(m == 'trucks' ? 'trip_income' : 'sales_value')} ${money(byModule[m]['sales'])}'),
+              trailing: Text(money(byModule[m]['net']),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: (byModule[m]['net'] as num? ?? 0) >= 0 ? OppahTheme.green : OppahTheme.red)),
+            ),
+      ]),
+    );
+
+/// What was sold (with profit per product) and spent on one day; for trucks
+/// the trips; for "all" each business.
+List<Widget> _dayDetail(Map<String, dynamic> day, _Source src) {
+  if (day['by_module'] != null) {
+    return [const SizedBox(height: 18), Text(tr('by_business'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)), _moduleLines(Map<String, dynamic>.from(day['by_module']))];
+  }
+  final trips = List<Map<String, dynamic>>.from(day['trips'] ?? []);
+  if (src.trucks) {
+    return [
+      const SizedBox(height: 18),
+      Text(tr('trips'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+      if (trips.isEmpty) EmptyNote(Icons.local_shipping_outlined, tr('no_trips')),
+      for (final t in trips)
+        Card(
+          child: ListTile(
+            title: Text('${t['trip_no'] ?? ''} · ${t['plate'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text('${t['customer'] ?? ''}\n${tr('trip_income')} ${money(t['sales'])} − ${money(t['cost'])} − ${money(t['expenses'])}'),
+            isThreeLine: true,
+            trailing: Text(money(t['net']), style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: (t['net'] as num) >= 0 ? OppahTheme.green : OppahTheme.red)),
+          ),
+        ),
+    ];
+  }
   final products = List<Map<String, dynamic>>.from(day['products'] ?? []);
   final expenses = List<Map<String, dynamic>>.from(day['expenses'] ?? []);
   return [
@@ -215,8 +339,9 @@ List<Widget> _dayDetail(Map<String, dynamic> day) {
 class _DaySheet extends StatefulWidget {
   final String date;
   final ScrollController scroll;
+  final _Source source;
 
-  const _DaySheet({required this.date, required this.scroll});
+  const _DaySheet({required this.date, required this.scroll, required this.source});
 
   @override
   State<_DaySheet> createState() => _DaySheetState();
@@ -234,7 +359,7 @@ class _DaySheetState extends State<_DaySheet> {
 
   Future<void> _load() async {
     try {
-      final res = await Session.api.get('hardware/profit', {'from': widget.date, 'to': widget.date, 'day': widget.date});
+      final res = await Session.api.get(widget.source.path, widget.source.params(widget.date, widget.date, day: widget.date));
       if (mounted) setState(() => _data = res);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -243,6 +368,7 @@ class _DaySheetState extends State<_DaySheet> {
 
   @override
   Widget build(BuildContext context) {
+    final src = widget.source;
     final t = Map<String, dynamic>.from(_data?['totals'] ?? {});
     return Loader(
       loading: _data == null && _error == null,
@@ -251,11 +377,11 @@ class _DaySheetState extends State<_DaySheet> {
       child: ListView(controller: widget.scroll, padding: const EdgeInsets.all(20), children: [
         Text(DateFormat('EEEE dd/MM/yyyy').format(DateTime.parse(widget.date)), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        Line(tr('sales_value'), money(t['sales'])),
-        Line(tr('goods_cost'), '− ${money(t['cost'])}'),
-        Line(tr('expenses_title'), '− ${money(t['expenses'])}'),
+        Line(src.salesLabel, money(t['sales'])),
+        Line(src.costLabel, '− ${money(t['cost'])}'),
+        Line(src.expensesLabel, '− ${money(t['expenses'])}'),
         Line(tr('net_profit'), money(t['net']), bold: true, color: (t['net'] as num? ?? 0) >= 0 ? OppahTheme.green : OppahTheme.red),
-        if (_data?['day'] != null) ..._dayDetail(Map<String, dynamic>.from(_data!['day'])),
+        if (_data?['day'] != null) ..._dayDetail(Map<String, dynamic>.from(_data!['day']), src),
       ]),
     );
   }

@@ -33,6 +33,7 @@ const Map<String, TileInfo> tileInfo = {
   'trip_expense': TileInfo(Icons.local_gas_station_outlined, _orange, '/v1/dashboard'),
   'today': TileInfo(Icons.today, _green, '/v1/dashboard-overview'),
   'stores': TileInfo(Icons.storefront_outlined, _purple, '/v1/dashboard'),
+  'debts': TileInfo(Icons.request_quote_outlined, _red, '/v1/dashboard'),
   'approvals': TileInfo(Icons.task_alt, _teal, '/v1/dashboard'),
   'reports': TileInfo(Icons.bar_chart, _blue, '/v1/dashboard'),
   'trucks': TileInfo(Icons.map_outlined, _orange, '/v1/dashboard'),

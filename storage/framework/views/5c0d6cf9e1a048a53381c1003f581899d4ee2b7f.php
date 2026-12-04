@@ -14,15 +14,15 @@
                   <?php
 if (! isset($_instance)) {
     $html = \Livewire\Livewire::mount('components.reports.sales-chart-trucks-combined')->html();
-} elseif ($_instance->childHasBeenRendered('ibNzjVm')) {
-    $componentId = $_instance->getRenderedChildComponentId('ibNzjVm');
-    $componentTag = $_instance->getRenderedChildComponentTagName('ibNzjVm');
+} elseif ($_instance->childHasBeenRendered('9ojhQhK')) {
+    $componentId = $_instance->getRenderedChildComponentId('9ojhQhK');
+    $componentTag = $_instance->getRenderedChildComponentTagName('9ojhQhK');
     $html = \Livewire\Livewire::dummyMount($componentId, $componentTag);
-    $_instance->preserveRenderedChild('ibNzjVm');
+    $_instance->preserveRenderedChild('9ojhQhK');
 } else {
     $response = \Livewire\Livewire::mount('components.reports.sales-chart-trucks-combined');
     $html = $response->html();
-    $_instance->logRenderedChild('ibNzjVm', $response->id(), \Livewire\Livewire::getRootElementTagName($html));
+    $_instance->logRenderedChild('9ojhQhK', $response->id(), \Livewire\Livewire::getRootElementTagName($html));
 }
 echo $html;
 ?>

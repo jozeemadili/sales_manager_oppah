@@ -90,7 +90,20 @@ class _EndDayScreenState extends State<EndDayScreen> {
     await _post('mbao/day/end', {'uuid': Api.newUuid()}, tr('day_closed_ok'));
   }
 
-  Future<void> _reopen() => _post('mbao/day/reopen', {}, null);
+  Future<void> _reopen() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('reopen_day_q')),
+        content: Text(tr('reopen_day_hint')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('reopen_day'))),
+        ],
+      ),
+    );
+    if (yes == true) await _post('mbao/day/reopen', {}, null);
+  }
 
   Future<void> _post(String path, Map<String, dynamic> body, String? done) async {
     setState(() => _busy = true);

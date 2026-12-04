@@ -46,15 +46,15 @@
         <?php
 if (! isset($_instance)) {
     $html = \Livewire\Livewire::mount('tuli-sales-management.quick-sale')->html();
-} elseif ($_instance->childHasBeenRendered('IaHfJNp')) {
-    $componentId = $_instance->getRenderedChildComponentId('IaHfJNp');
-    $componentTag = $_instance->getRenderedChildComponentTagName('IaHfJNp');
+} elseif ($_instance->childHasBeenRendered('kuMrYrS')) {
+    $componentId = $_instance->getRenderedChildComponentId('kuMrYrS');
+    $componentTag = $_instance->getRenderedChildComponentTagName('kuMrYrS');
     $html = \Livewire\Livewire::dummyMount($componentId, $componentTag);
-    $_instance->preserveRenderedChild('IaHfJNp');
+    $_instance->preserveRenderedChild('kuMrYrS');
 } else {
     $response = \Livewire\Livewire::mount('tuli-sales-management.quick-sale');
     $html = $response->html();
-    $_instance->logRenderedChild('IaHfJNp', $response->id(), \Livewire\Livewire::getRootElementTagName($html));
+    $_instance->logRenderedChild('kuMrYrS', $response->id(), \Livewire\Livewire::getRootElementTagName($html));
 }
 echo $html;
 ?>

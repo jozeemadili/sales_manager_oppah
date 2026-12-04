@@ -63,6 +63,40 @@ between Mbao and Hardware. API: `app/v1/{mbao|hardware}/top-products`; the
 numbers come from `ProfitReportController::topSummary()`, the same code as the
 portal's **Top Products** pages (`/v1/top-products`, `/v1/top-products/tuli`).
 
+## Owner view (Phase 4.1 · admins)
+
+Admins are the business owner: a plain Admin sees everything (Mbao every store,
+Hardware, Trucks); only Users (Watumiaji) is Super Admin only.
+
+- Home: an owner strip under the welcome card (today's net profit for all
+  businesses, sales, debt, alerts count). Tap it for **Leo kwa ufupi**.
+- **Leo kwa ufupi** (`lib/admin/overview_screen.dart`, `admin/overview`): all
+  businesses together, "Inahitaji wewe" alerts (day not closed, cash not
+  banked, invoices unpaid over 30 days, sold out but still selling), each
+  module, and each Mbao store today (open/closed, cash, to bank, profit).
+- **Faida ya siku** for admins (`lib/hardware/profit_screen.dart` with
+  `admin: true`, `admin/profit`): Zote / Mbao / Hardware / Magari chips, Mbao
+  store picker. Trucks profit = trip income − route costs − trip expenses.
+- **Bidhaa bora** for admins (`admin/top-products`): Mbao (one or all stores)
+  or Hardware.
+
+## Maduka and Madeni (Phase 4.2, 4.3 · admins)
+
+- **Maduka** (`lib/admin/stores_screen.dart`, `admin/stores/today`,
+  `admin/stores/{id}`): each Mbao store today (sales, cash, to bank, profit,
+  debt, stock value, cashiers, open/closed). A store shows its End Day
+  figures, deposits with slip photos (`admin/slips/{id}`, sent with the login
+  token), **Fungua siku tena** (asks first, `admin/stores/{id}/reopen`) and
+  **Fanya kazi hapa**: the cashier screens for that store (the app switches
+  the admin's store first, like the store switcher on the home card).
+- **Madeni** (`lib/admin/debts_screen.dart`, `admin/debts`,
+  `admin/debts/{mbao|hardware}/{customer}`): who owes what across Mbao and
+  Hardware, oldest debt first, with an age bar (0–30, 31–60, 61–90, 90+ days).
+  A debt is a Confirmed or Partial_Paid invoice with money left, the same rule
+  as the owner overview. A customer shows their unpaid invoices, Call, and
+  **Tuma deni kwa WhatsApp** (a statement message; Mbao adds the signed
+  statement PDF link, the same one as the QR on printed reminders).
+
 ## Server side
 
 - `app/Http/Controllers/API/App/AppAuthController.php`: `login`, `me`, `logout`.
@@ -76,6 +110,12 @@ portal's **Top Products** pages (`/v1/top-products`, `/v1/top-products/tuli`).
 - Hardware: `app/Http/Controllers/API/App/HardwareController.php` (routes under
   `app/v1/hardware`), `app/Services/HardwareSales.php` and
   `app/Services/HardwareProfit.php` (extends `TuliProfitReportController`).
+- Owner (Phase 4.1): `app/Http/Controllers/API/App/AdminController.php`
+  (routes under `app/v1/admin`, admins only), `app/Services/OwnerOverview.php`
+  (overview, stores today, alerts) and `app/Services/TruckProfit.php`.
+  `ProfitReportController::forStores()` gives Mbao profit for several stores.
+- Maduka / Madeni (4.2, 4.3): same `AdminController`, plus
+  `OwnerOverview::storesFull/storeDetail/reopenDay` and `app/Services/OwnerDebts.php`.
 
 ## Run it
 

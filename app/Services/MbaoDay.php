@@ -97,6 +97,9 @@ class MbaoDay extends Summary
                 'by' => optional($d->user)->first_name,
                 'status' => $d->status,
                 'slips' => $d->files->count(),
+                // Photos for admins: api/app/v1/admin/slips/{id}
+                'slip_ids' => $d->files->pluck('id')->all(),
+                'slip_images' => $d->files->map(fn ($f) => $f->isImage())->all(),
             ])->all();
     }
 }

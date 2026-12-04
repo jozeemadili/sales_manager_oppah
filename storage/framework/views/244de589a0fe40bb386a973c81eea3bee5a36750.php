@@ -151,7 +151,7 @@
             </div>
 
             <div class="modal-body">
-                <form method="POST" action="<?php echo e(route('add-truck-route')); ?>">
+                <form method="POST" action="<?php echo e(route('add-truck-route')); ?>" data-geo-event="trip_created">
                     <?php echo csrf_field(); ?>
                     <div class="row">
                         <div class="col-md-4">
@@ -170,7 +170,7 @@
                         
 
                         <div class="col-md-4">
-                            <?php if(Auth::user()->role == 'ADMIN'): ?>
+                            <?php if(Auth::user()->hasFullAccess()): ?>
                             <div class="form-group">
                                 <label>Truck</label>
                                 <select class="form-control" name="truck_id" required>
@@ -265,6 +265,7 @@
 
 
   <?php $__env->startPush('scripts'); ?>
+  <?php echo $__env->make('admin.sales_management.partials.geo-capture', \Illuminate\Support\Arr::except(get_defined_vars(), ['__data', '__path']))->render(); ?>
   <script src="<?php echo e(asset('assets/js/datepicker/date-picker/datepicker.js')); ?>"></script>
   <script src="<?php echo e(asset('assets/js/datepicker/date-picker/datepicker.en.js')); ?>"></script>
   <script src="<?php echo e(asset('assets/js/datepicker/date-picker/datepicker.custom.js')); ?>"></script>

@@ -75,6 +75,20 @@ Route::prefix('app/v1')->group(function () {
             Route::get('profit', 'profit');
             Route::get('top-products', 'topProducts');
         });
+
+        // Phase 4: owner (admin) 360° view
+        Route::prefix('admin')->controller(\App\Http\Controllers\API\App\AdminController::class)->group(function () {
+            Route::get('overview', 'overview');
+            Route::get('stores', 'stores');
+            Route::get('stores/today', 'storesToday');
+            Route::get('stores/{id}', 'store')->whereNumber('id');
+            Route::post('stores/{id}/reopen', 'reopenDay')->whereNumber('id');
+            Route::get('slips/{id}', 'slip')->whereNumber('id');
+            Route::get('debts', 'debts');
+            Route::get('debts/{module}/{id}', 'debtor')->whereNumber('id');
+            Route::get('profit', 'profit');
+            Route::get('top-products', 'topProducts');
+        });
     });
 });
 

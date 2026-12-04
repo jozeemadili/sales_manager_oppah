@@ -14,6 +14,7 @@
         <?php if ($__env->exists('admin.authentication.partials.css')) echo $__env->make('admin.authentication.partials.css', \Illuminate\Support\Arr::except(get_defined_vars(), ['__data', '__path']))->render(); ?>
         <?php echo \Livewire\Livewire::styles(); ?>
 
+    <?php echo $__env->make('layouts.pwa-head', \Illuminate\Support\Arr::except(get_defined_vars(), ['__data', '__path']))->render(); ?>
     </head>
     <body>
         <!-- Loader starts-->

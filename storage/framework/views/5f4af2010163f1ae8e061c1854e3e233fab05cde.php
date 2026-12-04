@@ -14,7 +14,7 @@
 
     <?php $__env->slot('breadcrumb_action_buttons'); ?>
     <!-- <li><button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#searchModal">Search <i class="icofont icofont-search-alt-1"></i></button></li> -->
-      <?php if(Auth::user()->role == 'ADMIN'): ?>
+      <?php if(Auth::user()->hasFullAccess()): ?>
         <li><button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#newModal">New <i class="icofont icofont-plus-circle"></i></button></li>
     <?php endif; ?>
 
@@ -49,6 +49,9 @@
                     <br />
 					<?php endif; ?>
 
+                    <div class="alert alert-light border mb-3">
+                        <i class="icofont icofont-info-circle"></i> Expense types are shared by all stores. The amounts show what each store has recorded on its own deliveries<?php echo e($isAdmin ? '' : ' — you only see '.strtoupper(optional($stores->first())->name ?? 'your store')); ?>.
+                    </div>
                     <p>
                       <div class="table-responsive">
                         <?php if(count($Branch)>0): ?>
@@ -57,29 +60,36 @@
 								<tr>
 									<th scope="col">#</th>
 									<th scope="col"> Name</th>
-                    
+                                    <?php $__currentLoopData = $stores; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $st): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                                    <th scope="col" class="text-end">Used — <?php echo e(strtoupper($st->name)); ?></th>
+                                    <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
                                     <th scope="col">Status</th>
                                     <th scope="col">Created By</th>
+                                    <?php if($isAdmin): ?>
                                     <th scope="col">Action</th>
+                                    <?php endif; ?>
 								</tr>
 							</thead>
 
 							<tbody>
                                 <?php $__currentLoopData = $Branch; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $user): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
 								<tr>
-									<th scope="row"><?php echo e($loop->index + 1); ?>.</th>
-									<td><a href=""><small><?php echo e(strtoupper($user->e_name)); ?></small></a></td>
+									<th scope="row"><?php echo e($Branch->firstItem() + $loop->index); ?>.</th>
+									<td><small><?php echo e(strtoupper($user->e_name)); ?></small></td>
+                                    <?php $__currentLoopData = $stores; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $st): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                                    <td class="text-end"><?php echo e(number_format(optional($used->get($user->id))->get($st->id) ?? 0, 0)); ?></td>
+                                    <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
                                     <td><?php echo e($user->status); ?></td>
-                                    <td><?php echo e($user->user->first_name); ?></td>
+                                    <td><?php echo e(optional($user->user)->first_name); ?></td>
+                                    <?php if($isAdmin): ?>
                                     <td>
-                                    <div class="pull-right"> <a href='<?php echo Route('inventory-preview', ['id' => $user->id]); ?>' class='btn btn-outline-info btn-xs'> view </a>
                                     <?php if($user->status == 'Active'): ?>
-                                    <div class="pull-right"> <a href='<?php echo Route('branch-status-update', ['id' => $user->id, 'status' => 'Inactive']); ?>' class='btn btn-outline-danger btn-xs'>Deactivate <i class="icofont icofont-ui-delete"></i></a></div>  
+                                    <a href='<?php echo Route('expense-status-update', ['id' => $user->id, 'status' => 'Inactive']); ?>' class='btn btn-outline-danger btn-xs' onclick="return confirm('Deactivate <?php echo e(strtoupper($user->e_name)); ?>? It will no longer be offered on deliveries.')">Deactivate</a>
                                     <?php else: ?>
-                                    <div class="pull-right"> <a href='<?php echo Route('branch-status-update', ['id' => $user->id, 'status' => 'Active']); ?>' class='btn btn-outline-info btn-xs'>Activate <i class="icofont icofont-ui-delete"></i></a></div>  
+                                    <a href='<?php echo Route('expense-status-update', ['id' => $user->id, 'status' => 'Active']); ?>' class='btn btn-outline-success btn-xs'>Activate</a>
                                     <?php endif; ?>
-                                    
-							</td>
+							        </td>
+                                    <?php endif; ?>
                                    	</tr>
                                 <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
 							</tbody>

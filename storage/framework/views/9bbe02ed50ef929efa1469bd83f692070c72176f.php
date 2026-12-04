@@ -35,19 +35,20 @@
                         </div>
                         <div class="col-md-3">
                             <label>Filter By:</label>
+                            <?php ($filterType = request()->filled('start_date') ? 'date' : (request()->filled('start_month') ? 'month' : '')); ?>
                             <select id="filter_type" class="form-control">
                                 <option value="">Select Type</option>
-                                <option value="date">Date</option>
-                                <option value="month">Month</option>
+                                <option value="date" <?php if($filterType === 'date'): echo 'selected'; endif; ?>>Date</option>
+                                <option value="month" <?php if($filterType === 'month'): echo 'selected'; endif; ?>>Month</option>
                             </select>
                         </div>
-                        <div id="date_filter" class="col-md-3 d-none">
+                        <div id="date_filter" class="col-md-3 <?php echo e($filterType === 'date' ? '' : 'd-none'); ?>">
                             <label>Start Date:</label>
                             <input type="date" name="start_date" class="form-control" value="<?php echo e(request('start_date')); ?>">
                             <label>End Date:</label>
                             <input type="date" name="end_date" class="form-control" value="<?php echo e(request('end_date')); ?>">
                         </div>
-                        <div id="month_filter" class="col-md-3 d-none">
+                        <div id="month_filter" class="col-md-3 <?php echo e($filterType === 'month' ? '' : 'd-none'); ?>">
                             <label>Start Month:</label>
                             <input type="month" name="start_month" class="form-control" value="<?php echo e(request('start_month')); ?>">
                             <label>End Month:</label>
@@ -55,7 +56,18 @@
                         </div>
                        
                         <div class="col-md-3">
-                            <label>Status:</label>
+                            <label>Store:</label>
+                            <select name="store_id" class="form-control">
+                                <?php if(Auth::user()->hasFullAccess()): ?>
+                                <option value="all" <?php if($storeId === null): echo 'selected'; endif; ?>>All stores</option>
+                                <?php endif; ?>
+                                <?php $__currentLoopData = $stores; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $store): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                                    <option value="<?php echo e($store->id); ?>" <?php if($storeId === $store->id): echo 'selected'; endif; ?>><?php echo e($store->name); ?></option>
+                                <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label>Invoice Status:</label>
                             <select name="status" class="form-control">
                                 <option value="">Select Status</option>
                                 <option value="Paid" <?php echo e(request('status') == 'Paid' ? 'selected' : ''); ?>>Paid</option>
@@ -67,7 +79,7 @@
                       
                         <div class="col-md-12 text-end">
                             <button type="submit" class="btn btn-primary">Search</button>
-                            <a href="<?php echo e(route('download-invoices')); ?>" class="btn btn-success">
+                            <a href="<?php echo e(request()->fullUrlWithQuery(['export' => 'csv', 'page' => null])); ?>" class="btn btn-success">
                                 <i class="fa fa-download"></i> Download CSV
                             </a>
                             <button type="button" id="clearForm" class="btn btn-outline-danger">Clear</button>
@@ -75,6 +87,34 @@
                     </div>
                 </form>
             </div>
+        </div>
+
+        <div class="row row-cols-1 row-cols-md-3 row-cols-xl-5 g-2 mb-3">
+            <div class="col"><div class="card mb-0 h-100"><div class="card-body p-3">
+                <div class="small text-muted">Invoiced value (paid + unpaid)</div>
+                <div class="fw-bold fs-5"><?php echo e(number_format($totalAmount, 0)); ?></div>
+                <div class="small text-muted"><?php echo e(number_format($totalQty, 2)); ?> pcs on invoices</div>
+            </div></div></div>
+            <div class="col"><div class="card mb-0 h-100"><div class="card-body p-3">
+                <div class="small text-muted">Quick sales (walk-in)</div>
+                <div class="fw-bold fs-5"><?php echo e(number_format($quickSales, 0)); ?></div>
+                <div class="small text-muted"><?php echo e(number_format($quickQty, 2)); ?> pcs, listed as "Walk-in"</div>
+            </div></div></div>
+            <div class="col"><div class="card mb-0 h-100 border-dark"><div class="card-body p-3">
+                <div class="small text-muted">Total sales (invoiced + quick sales)</div>
+                <div class="fw-bold fs-5"><?php echo e(number_format($totalAmount + $quickSales, 0)); ?></div>
+                <div class="small text-muted"><?php echo e(number_format($totalQty + $quickQty, 2)); ?> pcs</div>
+            </div></div></div>
+            <div class="col"><div class="card mb-0 h-100"><div class="card-body p-3">
+                <div class="small text-muted">Amount received on these invoices</div>
+                <div class="fw-bold fs-5 text-success"><?php echo e(number_format($amountReceived, 0)); ?></div>
+                <div class="small text-muted">Not yet paid: <?php echo e(number_format(max($totalAmount - $amountReceived, 0), 0)); ?></div>
+            </div></div></div>
+            <div class="col"><div class="card mb-0 h-100 border-primary"><div class="card-body p-3">
+                <div class="small text-muted">Total received (received + quick sales)</div>
+                <div class="fw-bold fs-5 text-primary"><?php echo e(number_format($amountReceived + $quickSales, 0)); ?></div>
+                <div class="small text-muted">Matches the dashboard graph for Mzinga</div>
+            </div></div></div>
         </div>
 
         <!-- Invoice Table -->
@@ -87,8 +127,7 @@
                                 <th>#</th>
                                 <th>Product</th>
                                 <th>Customer</th>
-                                <th>Invoice Date</th>
-                                <th>Payment Date</th>
+                                <th>Date</th>
                                 <th>Sold Quantity</th>
                                 <th>Total Amount</th>
                                 <th>Status</th>
@@ -101,25 +140,19 @@
                         <tbody>
                             <?php $__currentLoopData = $sales; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $sale): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
                               <tr>
-                                  <th scope="row"><?php echo e($loop->index + 1); ?></th>
-                                  <td><?php echo e($sale->product->product_name); ?></td>
-                                 
-                                  <td><?php echo e($sale->invoice->customer->name ?? 'N/A'); ?></td>
-                                 
-                                  <td><?php echo e(\Carbon\Carbon::parse($sale->invoice->created_at)->format('d/m/Y H:i:s')); ?></td>
-                                  <td><?php echo e(\Carbon\Carbon::parse($sale->invoice->paid_date)->format('d/m/Y H:i:s')); ?></td>
+                                  <th scope="row"><?php echo e($sales->firstItem() + $loop->index); ?></th>
+                                  <td><?php echo e($sale->product_name); ?></td>
+                                  <td>
+                                      <?php echo e($sale->customer ?? 'N/A'); ?>
+
+                                      <?php if($sale->source === 'quick'): ?> <span class="badge bg-light text-dark border">Quick sale</span> <?php endif; ?>
+                                  </td>
+                                  <td><?php echo e($sale->sold_at ? \Carbon\Carbon::parse($sale->sold_at)->format('d/m/Y H:i') : ''); ?></td>
                                   <td><?php echo e(number_format($sale->qty, 2)); ?></td>
-                                  <td><?php echo e(number_format($sale->qty * $sale->price, 2)); ?></td>
+                                  <td><?php echo e(number_format($sale->amount, 2)); ?></td>
                                   <td><?php echo e($sale->status); ?></td>
-                                  <?php if(empty($$sale->date_paid)): ?>
-                                  
-                                    <td></td>
-                                    <?php else: ?> 
-                                    <td><?php echo e(\Carbon\Carbon::parse($sale->date_paid)->format('d/m/Y H:i:s')); ?></td>
-                                    <?php endif; ?>
-                                  
-                               
-                                <td><?php echo e($sale->paid_by); ?></td>
+                                  <td><?php echo e($sale->date_paid ? \Carbon\Carbon::parse($sale->date_paid)->format('d/m/Y H:i') : ''); ?></td>
+                                  <td><?php echo e($sale->paid_by); ?></td>
 
                                  
                                   
@@ -128,10 +161,9 @@
                             <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
                             <tfoot>
         <tr>
-            <td colspan="5"><strong>Total</strong></td>
-            <td><strong><?php echo e($totalQty); ?></strong></td>
-            
-            <td><strong><?php echo e(number_format($totalAmount, 2)); ?> TZS</strong></td>
+            <td colspan="4"><strong>Total (<?php echo e($sales->total()); ?> rows)</strong></td>
+            <td><strong><?php echo e(number_format($totalQty + $quickQty, 2)); ?></strong></td>
+            <td><strong><?php echo e(number_format($totalAmount + $quickSales, 2)); ?> TZS</strong></td>
         </tr>
     </tfoot>
                         </tbody>

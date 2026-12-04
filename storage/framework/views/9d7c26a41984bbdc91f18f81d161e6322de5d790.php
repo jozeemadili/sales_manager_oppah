@@ -61,76 +61,18 @@
         <?php
 if (! isset($_instance)) {
     $html = \Livewire\Livewire::mount('components.reports.summary')->html();
-} elseif ($_instance->childHasBeenRendered('tQleAiU')) {
-    $componentId = $_instance->getRenderedChildComponentId('tQleAiU');
-    $componentTag = $_instance->getRenderedChildComponentTagName('tQleAiU');
+} elseif ($_instance->childHasBeenRendered('lVKxjlw')) {
+    $componentId = $_instance->getRenderedChildComponentId('lVKxjlw');
+    $componentTag = $_instance->getRenderedChildComponentTagName('lVKxjlw');
     $html = \Livewire\Livewire::dummyMount($componentId, $componentTag);
-    $_instance->preserveRenderedChild('tQleAiU');
+    $_instance->preserveRenderedChild('lVKxjlw');
 } else {
     $response = \Livewire\Livewire::mount('components.reports.summary');
     $html = $response->html();
-    $_instance->logRenderedChild('tQleAiU', $response->id(), \Livewire\Livewire::getRootElementTagName($html));
+    $_instance->logRenderedChild('lVKxjlw', $response->id(), \Livewire\Livewire::getRootElementTagName($html));
 }
 echo $html;
 ?>
-    </div>
-
-    <hr class="section-divider">
-
-    <!-- 📊 Sales Chart Section -->
-    <div class="dashboard-section">
-        <div class="dashboard-header mb-3">
-            <h4><i class="icofont icofont-chart-bar-graph"></i> Monthly Sales Performance</h4>
-        </div>
-        <div class="row">
-            <div class="col-lg-12">
-                <?php
-if (! isset($_instance)) {
-    $html = \Livewire\Livewire::mount('components.reports.salescharts')->html();
-} elseif ($_instance->childHasBeenRendered('tCCHckB')) {
-    $componentId = $_instance->getRenderedChildComponentId('tCCHckB');
-    $componentTag = $_instance->getRenderedChildComponentTagName('tCCHckB');
-    $html = \Livewire\Livewire::dummyMount($componentId, $componentTag);
-    $_instance->preserveRenderedChild('tCCHckB');
-} else {
-    $response = \Livewire\Livewire::mount('components.reports.salescharts');
-    $html = $response->html();
-    $_instance->logRenderedChild('tCCHckB', $response->id(), \Livewire\Livewire::getRootElementTagName($html));
-}
-echo $html;
-?>
-            </div>
-        </div>
-    </div>
-
-    
-  
-    <hr class="section-divider">
-
-    <!-- 🧩 Invoice Status / Performance Section -->
-    <div class="dashboard-section">
-        <div class="dashboard-header mb-3">
-            <h4><i class="icofont icofont-pie-chart"></i> Invoice Status Summary</h4>
-        </div>
-        <div class="row">
-            <div class="col-lg-12">
-                <?php
-if (! isset($_instance)) {
-    $html = \Livewire\Livewire::mount('components.reports.quotationstatus')->html();
-} elseif ($_instance->childHasBeenRendered('xhPT51N')) {
-    $componentId = $_instance->getRenderedChildComponentId('xhPT51N');
-    $componentTag = $_instance->getRenderedChildComponentTagName('xhPT51N');
-    $html = \Livewire\Livewire::dummyMount($componentId, $componentTag);
-    $_instance->preserveRenderedChild('xhPT51N');
-} else {
-    $response = \Livewire\Livewire::mount('components.reports.quotationstatus');
-    $html = $response->html();
-    $_instance->logRenderedChild('xhPT51N', $response->id(), \Livewire\Livewire::getRootElementTagName($html));
-}
-echo $html;
-?>
-            </div>
-        </div>
     </div>
 
 </div>

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../admin/admin_shared.dart';
 import '../api.dart';
 import '../i18n.dart';
 import '../mbao/shared.dart';
@@ -24,6 +25,7 @@ enum _Period { today, week, month, months3 }
 class _TopProductsScreenState extends State<TopProductsScreen> {
   _Period _period = _Period.month;
   late String _module = Session.homeKind == 'hardware' ? 'hardware' : 'mbao';
+  int? _storeId; // admins, Mbao: null = every store
   Map<String, dynamic>? _data;
   bool _loading = true;
   String? _error;
@@ -45,6 +47,7 @@ class _TopProductsScreenState extends State<TopProductsScreen> {
   @override
   void initState() {
     super.initState();
+    if (_isAdmin) AdminStores.load().then((_) => mounted ? setState(() {}) : null).catchError((_) => null);
     _load();
   }
 
@@ -55,7 +58,14 @@ class _TopProductsScreenState extends State<TopProductsScreen> {
     });
     final (from, to) = _range;
     try {
-      final res = await Session.api.get('$_module/top-products', {'from': _fmt.format(from), 'to': _fmt.format(to)});
+      final res = _isAdmin
+          ? await Session.api.get('admin/top-products', {
+              'module': _module,
+              'from': _fmt.format(from),
+              'to': _fmt.format(to),
+              if (_module == 'mbao' && _storeId != null) 'store': '$_storeId',
+            })
+          : await Session.api.get('$_module/top-products', {'from': _fmt.format(from), 'to': _fmt.format(to)});
       if (mounted) setState(() => _data = res);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -64,11 +74,15 @@ class _TopProductsScreenState extends State<TopProductsScreen> {
     }
   }
 
-  void _set({_Period? period, String? module}) {
+  void _set({_Period? period, String? module, int? store, bool allStores = false}) {
     setState(() {
       if (period != null) _period = period;
       if (module != null) {
         _module = module;
+        _data = null;
+      }
+      if (store != null || allStores) {
+        _storeId = store;
         _data = null;
       }
     });
@@ -101,6 +115,11 @@ class _TopProductsScreenState extends State<TopProductsScreen> {
                 selected: {_module},
                 onSelectionChanged: (s) => _set(module: s.first),
               ),
+            ),
+          if (_isAdmin && _module == 'mbao')
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: StorePickerChip(storeId: _storeId, onChanged: (id) => id == null ? _set(allStores: true) : _set(store: id)),
             ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,

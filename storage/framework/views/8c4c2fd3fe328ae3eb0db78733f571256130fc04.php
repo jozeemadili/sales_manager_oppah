@@ -14,7 +14,7 @@
 
     <?php $__env->slot('breadcrumb_action_buttons'); ?>
     <!-- <li><button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#searchModal">Search <i class="icofont icofont-search-alt-1"></i></button></li> -->
-      <?php if(Auth::user()->role == 'ADMIN'): ?>
+      <?php if($isAdmin || $currentStore): ?>
         <li><button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#newModal">New <i class="icofont icofont-plus-circle"></i></button></li>
     <?php endif; ?>
 
@@ -48,6 +48,25 @@
                     </div>
                     <br />
 					<?php endif; ?>
+                    <?php if($message = Session::get('warning')): ?>
+                    <div class="alert alert-warning alert-dismissible fade show" role="alert"><?php echo $message; ?>
+
+                    <button class="btn-close" type="button" data-bs-dismiss="alert" aria-label="Close"></button></div>
+                    <?php endif; ?>
+
+                    <?php if($isAdmin): ?>
+                    <form method="GET" class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                        <label class="mb-0 fw-bold">Store</label>
+                        <select name="store_id" class="form-select form-select-sm" style="max-width:260px" onchange="this.form.submit()">
+                            <option value="">All stores</option>
+                            <?php $__currentLoopData = $companystore; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $st): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                                <option value="<?php echo e($st->id); ?>" <?php if((string) request('store_id') === (string) $st->id): echo 'selected'; endif; ?>><?php echo e(strtoupper($st->name)); ?></option>
+                            <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                        </select>
+                    </form>
+                    <?php else: ?>
+                    <div class="alert alert-light border mb-3"><i class="icofont icofont-building-alt"></i> Showing deliveries received by <b><?php echo e(strtoupper(optional($currentStore)->name ?? 'your store')); ?></b> only.</div>
+                    <?php endif; ?>
 
                     <p>
                       <div class="table-responsive">
@@ -75,10 +94,10 @@
                                     <td><a href=""><small><?php echo e(strtoupper($user->vihecle_no)); ?></small></a></td>
                                     <td><a href=""><small><?php echo e($user->description); ?></small></a></td>
                                     <td><a href=""><small><?php echo e($user->inventory_date); ?></small></a></td>
-                                    <td><?php echo e($user->store->name); ?></td>
+                                    <td><span class="badge bg-light text-dark border"><?php echo e(strtoupper(optional($user->store)->name ?? '—')); ?></span></td>
                                     <td><?php echo e($user->status); ?></td>
                                     
-                                    <td><?php echo e($user->user->first_name); ?></td>
+                                    <td><?php echo e(optional($user->user)->first_name); ?></td>
                                     <td>
                                     <div class="pull-left"> <a href='<?php echo Route('inventory-preview', ['id' => $user->id]); ?>' class='btn btn-outline-info btn-xs'> view </a>
                                     <?php if($user->status == 'Active'): ?>
@@ -148,13 +167,22 @@
                                 <input class="form-control mt-2 d-none" type="text" id="manualCompanyInput" name="manual_company_name" placeholder="Enter new company name">
                             </div>
                             <div class="form-group">
-                                <label class="col-form-label">Select Store</label>
-                                <select class="form-control"  name="store_id" >
+                                <label class="col-form-label fw-bold">Store receiving this stock</label>
+                                <?php if($isAdmin): ?>
+                                <select class="form-select border-primary" name="store_id" id="inventoryStore" required onchange="showInventoryStore(this)">
                                     <option value="">-- Select Store --</option>
                                     <?php $__currentLoopData = $companystore; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $store): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-                                        <option value="<?php echo e($store->id); ?>"><?php echo e($store->name); ?></option>
+                                        <option value="<?php echo e($store->id); ?>" <?php if((string) old('store_id', optional($currentStore)->id) === (string) $store->id): echo 'selected'; endif; ?>><?php echo e(strtoupper($store->name)); ?></option>
                                     <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
                                 </select>
+                                <?php else: ?>
+                                
+                                <input type="hidden" name="store_id" value="<?php echo e(optional($currentStore)->id); ?>">
+                                <input class="form-control border-primary fw-bold" type="text" value="<?php echo e(strtoupper(optional($currentStore)->name)); ?>" readonly>
+                                <?php endif; ?>
+                                <div class="alert alert-primary py-2 mt-2 mb-0" id="inventoryStoreNote">
+                                    <i class="icofont icofont-info-circle"></i> The products on this delivery will go into the stock of <b id="inventoryStoreName"><?php echo e(strtoupper(optional($currentStore)->name ?? '...')); ?></b>.
+                                </div>
                             </div>
                             <div class="form-group">
                                 <label class="col-form-label" > Vihecle Number</label>
@@ -254,6 +282,10 @@
     }
  </script>
  <script>
+    function showInventoryStore(sel) {
+        var name = sel.value ? sel.options[sel.selectedIndex].text : '...';
+        document.getElementById('inventoryStoreName').textContent = name;
+    }
     function handleCompanySelect(selectElement) {
         const manualInput = document.getElementById('manualCompanyInput');
     

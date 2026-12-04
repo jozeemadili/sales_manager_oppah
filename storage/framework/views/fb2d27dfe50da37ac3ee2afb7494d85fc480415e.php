@@ -14,15 +14,15 @@
                   <?php
 if (! isset($_instance)) {
     $html = \Livewire\Livewire::mount('tuli-sales-management.hardware-dashboard')->html();
-} elseif ($_instance->childHasBeenRendered('x2zmzGk')) {
-    $componentId = $_instance->getRenderedChildComponentId('x2zmzGk');
-    $componentTag = $_instance->getRenderedChildComponentTagName('x2zmzGk');
+} elseif ($_instance->childHasBeenRendered('8B5p623')) {
+    $componentId = $_instance->getRenderedChildComponentId('8B5p623');
+    $componentTag = $_instance->getRenderedChildComponentTagName('8B5p623');
     $html = \Livewire\Livewire::dummyMount($componentId, $componentTag);
-    $_instance->preserveRenderedChild('x2zmzGk');
+    $_instance->preserveRenderedChild('8B5p623');
 } else {
     $response = \Livewire\Livewire::mount('tuli-sales-management.hardware-dashboard');
     $html = $response->html();
-    $_instance->logRenderedChild('x2zmzGk', $response->id(), \Livewire\Livewire::getRootElementTagName($html));
+    $_instance->logRenderedChild('8B5p623', $response->id(), \Livewire\Livewire::getRootElementTagName($html));
 }
 echo $html;
 ?>

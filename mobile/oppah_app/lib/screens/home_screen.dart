@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../admin/debts_screen.dart';
+import '../admin/overview_screen.dart';
+import '../admin/stores_screen.dart';
 import '../api.dart';
 import '../i18n.dart';
 import '../hardware/profit_screen.dart';
@@ -29,6 +32,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   bool _offline = false;
   bool _loading = false;
+  Map<String, dynamic>? _owner; // admins: today across every business
 
   @override
   void initState() {
@@ -41,6 +45,7 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       await Session.refresh();
       if (mounted) setState(() => _offline = false);
+      if (Session.homeKind == 'admin') _loadOwner();
     } on ApiException catch (e) {
       if (e.unauthorized || e.status == 403) {
         if (mounted) toast(context, e.message, error: true);
@@ -51,6 +56,15 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted && !e.network) toast(context, e.message, error: true);
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadOwner() async {
+    try {
+      final res = await Session.api.get('admin/overview');
+      if (mounted) setState(() => _owner = res);
+    } on ApiException catch (_) {
+      // The tiles still work; the strip just stays hidden.
     }
   }
 
@@ -95,11 +109,24 @@ class _HomeScreenState extends State<HomeScreen> {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _screenFor(key)));
     // Selling or End Day may have changed the day state shown on the card.
     if (mounted && Session.homeKind == 'mbao') _refresh();
+    if (mounted && Session.homeKind == 'admin') _loadOwner();
   }
 
   Widget _screenFor(String key) {
     // Mbao, Hardware and admins (admins switch module inside the screen).
     if (key == 'top_products') return const TopProductsScreen();
+    if (Session.homeKind == 'admin') {
+      switch (key) {
+        case 'today':
+          return const OverviewScreen();
+        case 'profit':
+          return const ProfitScreen(admin: true);
+        case 'stores':
+          return const StoresScreen();
+        case 'debts':
+          return const DebtsScreen();
+      }
+    }
     if (Session.homeKind == 'mbao') {
       switch (key) {
         case 'sell':
@@ -177,6 +204,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             if (_offline) ...[NoteBar(tr('offline_banner'), icon: Icons.wifi_off), const SizedBox(height: 12)],
             _welcomeCard(store, showDay),
+            if (_owner != null) ...[const SizedBox(height: 12), _ownerStrip(_owner!)],
             const SizedBox(height: 20),
             Text(tr('what_today'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: OppahTheme.ink)),
             const SizedBox(height: 12),
@@ -230,6 +258,45 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
         ]),
       ]),
+    );
+  }
+
+  /// Admin home: today's profit and sales of every business, and alerts.
+  Widget _ownerStrip(Map<String, dynamic> o) {
+    final all = Map<String, dynamic>.from(o['all'] ?? {});
+    final net = (all['net'] as num? ?? 0);
+    final alerts = (o['alerts'] as List? ?? []).length;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _openTile('today'),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('owner_today'), style: const TextStyle(color: OppahTheme.muted, fontSize: 13)),
+                const SizedBox(height: 2),
+                Text('${tr('net_profit')}: ${tr('tsh')} ${money(net)}',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: net < 0 ? OppahTheme.red : OppahTheme.green)),
+                Text('${tr('sales_value')} ${money(all['sales'])} · ${tr('debt_total')} ${money(all['debt'])}',
+                    style: const TextStyle(color: OppahTheme.muted, fontSize: 13)),
+              ]),
+            ),
+            if (alerts > 0)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: OppahTheme.yellow, borderRadius: BorderRadius.circular(30)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.notifications_active_outlined, size: 16, color: OppahTheme.yellowInk),
+                  const SizedBox(width: 4),
+                  Text('$alerts', style: const TextStyle(fontWeight: FontWeight.w800, color: OppahTheme.yellowInk)),
+                ]),
+              ),
+            const Icon(Icons.chevron_right, color: OppahTheme.muted),
+          ]),
+        ),
+      ),
     );
   }
 

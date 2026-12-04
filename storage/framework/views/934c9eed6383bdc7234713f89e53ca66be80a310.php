@@ -72,11 +72,11 @@
                                     <th scope="col">barcode</th>
                                     <th scope="col">quantity Recorded</th>
                                     <th scope="col">quantity Remained</th>
-                                    <?php if(Auth::user()->role == 'ADMIN'): ?>
+                                    <?php if(Auth::user()->hasFullAccess()): ?>
                                     <th scope="col">purchasing price</th>
                                     <?php endif; ?>
                                     <th scope="col">selling price</th>
-                                    <?php if(Auth::user()->role == 'ADMIN'): ?>
+                                    <?php if(Auth::user()->hasFullAccess()): ?>
                                     <th scope="col"> Expected profit/loss</th>
                                     <?php endif; ?>
                                     
@@ -95,11 +95,11 @@
                                     <td><?php echo e($user->barcode); ?></td>
                                     <td><?php echo e(number_format($user->qty, 2)); ?></td>
                                     <td><?php echo e(number_format($user->qty_remained, 2)); ?></td>
-                                    <?php if(Auth::user()->role == 'ADMIN'): ?>
+                                    <?php if(Auth::user()->hasFullAccess()): ?>
                                     <td><?php echo e(number_format($user->purchasing_price, 2)); ?></td>
                                     <?php endif; ?>
                                     <td><?php echo e(number_format($user->selling_price, 2)); ?></td>
-                                    <?php if(Auth::user()->role == 'ADMIN'): ?>
+                                    <?php if(Auth::user()->hasFullAccess()): ?>
                                     <td style="color: <?php echo e(($user->qty * $user->selling_price) - ($user->qty * $user->purchasing_price)   < 0 ? 'red' : 'green'); ?>;">
                                         <?php echo e(number_format(($user->qty * $user->selling_price) - ($user->qty * $user->purchasing_price), 2)); ?>
 
