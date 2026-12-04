@@ -13,6 +13,7 @@ use App\Http\Controllers\API\Tests\OpenAIs\DalleControllers;
 use App\Http\Controllers\WhatsAppController;
 use App\Http\Controllers\WhatsAppGatewayController;
 use App\Http\Controllers\API\Driver\DriverAppController;
+use App\Http\Controllers\API\App\AppAuthController;
 
 Route::post('/send-whatsapp', [WhatsAppController::class, 'send']);
 Route::post('/call-back-whatsapp', [WhatsAppController::class, 'send']);
@@ -21,6 +22,16 @@ Route::post('v1/whatsapp/callback', [WhatsAppGatewayController::class, 'replyCus
 Route::get('v1/whatsapp/callback', [WhatsAppGatewayController::class, 'returnChallenge']);
 
 Route::get("/Test/Dalle/Test", [DalleControllers::class, 'test']);
+
+// Oppah mobile app (mobile/oppah_app) - all staff roles
+Route::prefix('app/v1')->group(function () {
+    Route::post('login', [AppAuthController::class, 'login'])->middleware('throttle:10,1');
+
+    Route::middleware(['auth:sanctum', 'app.user'])->group(function () {
+        Route::get('me', [AppAuthController::class, 'me']);
+        Route::post('logout', [AppAuthController::class, 'logout']);
+    });
+});
 
 // Driver Android app (mobile/driver_app)
 Route::prefix('driver/v1')->group(function () {
