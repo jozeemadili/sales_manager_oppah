@@ -236,6 +236,14 @@ class OwnerOverview
             }
         }
 
+        $waiting = (new OwnerApprovals())->count();
+        if ($waiting > 0) {
+            $alerts[] = [
+                'type' => 'approvals', 'level' => 'warn', 'count' => $waiting,
+                'text' => "$waiting product change(s) waiting for your approval / Mabadiliko $waiting ya bidhaa yanasubiri idhini yako",
+            ];
+        }
+
         $out = $this->outOfStock();
         if ($out) {
             $names = collect($out)->take(5)->implode(', ');

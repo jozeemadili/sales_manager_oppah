@@ -89,6 +89,11 @@ Route::prefix('app/v1')->group(function () {
             Route::get('profit', 'profit');
             Route::get('top-products', 'topProducts');
             Route::get('reports', 'reports');
+            Route::get('trucks', 'trucks');
+            Route::get('trucks/map', 'trucksMap');
+            Route::get('trucks/trips/{id}', 'trip')->whereNumber('id');
+            Route::get('approvals', 'approvals');
+            Route::post('approvals/{type}/{id}/{action}', 'decide')->whereIn('type', ['edit', 'transfer'])->whereIn('action', ['approve', 'reject'])->whereNumber('id');
         });
     });
 });

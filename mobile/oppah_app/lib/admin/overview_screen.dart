@@ -187,6 +187,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
         'not_deposited' => Icons.account_balance_outlined,
         'overdue' => Icons.schedule,
         'out_of_stock' => Icons.inventory_2_outlined,
+        'approvals' => Icons.task_alt,
         _ => Icons.info_outline,
       };
 

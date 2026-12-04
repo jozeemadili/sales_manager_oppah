@@ -7,8 +7,10 @@ use App\Models\BankDepositFile;
 use App\Services\HardwareProfit;
 use App\Services\OwnerDebts;
 use App\Http\Controllers\OwnerReportExportController;
+use App\Services\OwnerApprovals;
 use App\Services\OwnerOverview;
 use App\Services\OwnerReports;
+use App\Services\OwnerTrucks;
 use App\Services\TruckProfit;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -145,6 +147,47 @@ class AdminController extends Controller
 
         return (new OwnerReports())->report($type, $module, $store, $from, $to)
             + ['exports' => ['excel' => $link('excel'), 'pdf' => $link('pdf')]];
+    }
+
+    /** Idhinisha: product edits and stock transfers waiting for an admin. */
+    public function trucks(Request $request)
+    {
+        [$from, $to] = $this->period($request, Carbon::now()->startOfMonth());
+
+        return (new OwnerTrucks())->summary($from, $to);
+    }
+
+    public function trip($id)
+    {
+        return (new OwnerTrucks())->trip($id);
+    }
+
+    public function trucksMap(Request $request)
+    {
+        [$from, $to] = $this->period($request, Carbon::today()->subDays(6));
+        $truck = $request->query('truck');
+
+        return (new OwnerTrucks())->map($from, $to, is_numeric($truck) ? (int) $truck : null);
+    }
+
+    public function approvals()
+    {
+        return (new OwnerApprovals())->pending();
+    }
+
+    /** Approve or reject (undo) one edit or transfer. The app asks first. */
+    public function decide($type, $id, $action)
+    {
+        $service = new OwnerApprovals();
+        $name = match ("$type.$action") {
+            'edit.approve' => $service->approveEdit((int) $id),
+            'edit.reject' => $service->rejectEdit((int) $id),
+            'transfer.approve' => $service->approveTransfer((int) $id),
+            'transfer.reject' => $service->rejectTransfer((int) $id),
+        };
+        $done = $action === 'approve' ? ['Approved', 'Imeidhinishwa'] : ['Rejected and undone', 'Imekataliwa na kurudishwa'];
+
+        return ['message' => "{$done[0]}: $name / {$done[1]}: $name"] + $service->pending();
     }
 
     /* ------------------------------------------------------------- helpers */

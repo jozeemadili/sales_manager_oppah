@@ -13,10 +13,12 @@ use App\Models\Product;
 use App\Models\ProductsInventory;
 use App\Models\ProductTransferDetail;
 use App\Models\Store;
+use App\Services\OwnerApprovals;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Excel;
 
 
@@ -179,12 +181,23 @@ class ProductsController extends Controller
             return redirect()->back()->with('success', 'Product Approved  successful.');
         }elseif($request->status=="Reject")
         {
-            $product_edit = Product::find($request->id);
-            $product_edit->status = "Rejected"; 
-            $product_edit->save();
-            return redirect()->back()->with('success', 'Product Rejected  successful.');
+            // Undo the edit (old name, prices and quantity back) instead of
+            // leaving the new figures on a hidden "Rejected" product. Same
+            // rule as Kataa in the owner app.
+            return $this->rejectWithUndo(fn ($approvals) => $approvals->rejectEdit($request->id));
         }
         
+    }
+
+    private function rejectWithUndo(callable $reject)
+    {
+        try {
+            $name = $reject(new OwnerApprovals());
+        } catch (HttpException $e) {
+            return redirect()->back()->withErrors([$e->getMessage()]);
+        }
+
+        return redirect()->back()->with('success', 'Rejected and undone: '.e($name).' / Imekataliwa na kurudishwa.');
     }
     // public function sendProductsTostock(Request $request)
     // {
@@ -321,10 +334,8 @@ class ProductsController extends Controller
             return redirect()->back()->with('success', 'Product Approved  successful.');
         }elseif($request->status=="Reject")
         {
-            $product_edit = Product::find($request->id);
-            $product_edit->status = "Rejected"; 
-            $product_edit->save();
-            return redirect()->back()->with('success', 'Product Rejected  successful.');
+            // Send the stock back to the store it came from.
+            return $this->rejectWithUndo(fn ($approvals) => $approvals->rejectTransferOfProduct($request->id));
         }
         
     }

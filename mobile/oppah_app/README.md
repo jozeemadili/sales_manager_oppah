@@ -109,6 +109,30 @@ year). **Excel** and **PDF** open the full report in the phone's browser
 through a signed link that works for 30 minutes (`/r/{type}`, no login).
 The app lists the first 200 rows; Excel/PDF have all of them.
 
+## Idhinisha (Phase 4.4 · admins)
+
+`lib/admin/approvals_screen.dart`, `admin/approvals` and
+`POST admin/approvals/{edit|transfer}/{id}/{approve|reject}`. Lists Mbao
+product edits (status `edited`: old → new name, prices, stock) and stock
+transfers (status `edited_transfer`: from → to, quantity) made in the portal.
+**Idhinisha** puts the product back on sale (the portal's rule). **Kataa**
+undoes the change: an edit goes back to the figures saved before it, a
+transfer sends the stock back and removes the new product. The overview shows
+an alert while anything waits.
+
+## Magari (Phase 4.5 · admins)
+
+`lib/admin/trucks_screen.dart`, `admin/trucks?from=&to=`, `admin/trucks/map`
+and `admin/trucks/trips/{id}`. Tabs: **Magari** (each truck: on a trip /
+parked / **no signal** when an app-tracked open trip has sent nothing for 30
+minutes, driver with Call, last place and speed, trips and net profit in the
+period), **Safari** (trips with income and net; tap for going/return fees,
+route plans, expenses and the trip's map) and **Ramani** (OpenStreetMap via
+`flutter_map`: one line per trip, a truck marker at each truck's newest
+point, filter by truck). Profit uses the portal formula (trip fees − route
+plans − trip expenses); locations are the portal Trips Map data
+(`trip_locations`).
+
 ## Server side
 
 - `app/Http/Controllers/API/App/AppAuthController.php`: `login`, `me`, `logout`.
@@ -133,6 +157,11 @@ The app lists the first 200 rows; Excel/PDF have all of them.
   Profit), `app/Http/Controllers/OwnerReportExportController.php` (signed
   route `owner-report-export`), `app/Exports/OwnerReportExport.php` (xlsx) and
   `resources/views/admin/reports/owner-report-pdf.blade.php`.
+- Magari (4.5): `app/Services/OwnerTrucks.php` (reuses `TruckProfit::tripsIn/report`
+  and `TripLocation::silentTrips`).
+- Idhinisha (4.4): `app/Services/OwnerApprovals.php` (transfers are matched to
+  the product they created by store, name, quantity and time, because the
+  portal does not store that id).
 
 ## Run it
 

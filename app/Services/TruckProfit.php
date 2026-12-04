@@ -76,6 +76,12 @@ class TruckProfit
         ];
     }
 
+    /** The trips of a period with income, costs and net (newest first). */
+    public function tripsIn(Carbon $from, Carbon $to)
+    {
+        return $this->trips($from, $to)->all();
+    }
+
     public function totals(Carbon $from, Carbon $to)
     {
         $trips = $this->trips($from, $to);

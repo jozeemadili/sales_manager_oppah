@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../admin/approvals_screen.dart';
 import '../admin/debts_screen.dart';
 import '../admin/overview_screen.dart';
 import '../admin/reports_screen.dart';
 import '../admin/stores_screen.dart';
+import '../admin/trucks_screen.dart';
 import '../api.dart';
 import '../i18n.dart';
 import '../hardware/profit_screen.dart';
@@ -128,6 +130,10 @@ class _HomeScreenState extends State<HomeScreen> {
           return const DebtsScreen();
         case 'reports':
           return const ReportsScreen();
+        case 'approvals':
+          return const ApprovalsScreen();
+        case 'trucks':
+          return const TrucksScreen();
       }
     }
     if (Session.homeKind == 'mbao') {
