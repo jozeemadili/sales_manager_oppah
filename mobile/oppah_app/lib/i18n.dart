@@ -92,6 +92,8 @@ const Map<String, Map<String, String>> _words = {
   'tile_end_day_sub': {'sw': 'Muhtasari na kuweka benki', 'en': 'Summary and bank deposit'},
   'tile_profit': {'sw': 'Faida ya siku', 'en': 'Daily profit'},
   'tile_profit_sub': {'sw': 'Tumepata faida?', 'en': 'Did we make money?'},
+  'tile_top_products': {'sw': 'Bidhaa bora', 'en': 'Top products'},
+  'tile_top_products_sub': {'sw': 'Zinazotoka na zenye faida', 'en': 'Best sellers and earners'},
   'tile_trips': {'sw': 'Safari zangu', 'en': 'My trips'},
   'tile_trips_sub': {'sw': 'Safari na hali zake', 'en': 'Trips and their status'},
   'tile_start_trip': {'sw': 'Anza safari', 'en': 'Start trip'},
@@ -309,4 +311,19 @@ const Map<String, Map<String, String>> _words = {
   'by_day': {'sw': 'Kila siku', 'en': 'Day by day'},
   'sold_items': {'sw': 'Bidhaa zilizouzwa', 'en': 'Goods sold'},
   'profit_short': {'sw': 'Faida', 'en': 'Profit'},
+
+  // ---- Top products ----
+  'top_title': {'sw': 'Bidhaa bora', 'en': 'Top products'},
+  'tab_moving': {'sw': 'Zinazotoka sana', 'en': 'Sell the most'},
+  'tab_profitable': {'sw': 'Faida zaidi', 'en': 'Earn the most'},
+  'tab_not_moving': {'sw': 'Hazitoki', 'en': 'Not selling'},
+  'moving_hint': {'sw': 'Zimepangwa kwa idadi iliyouzwa.', 'en': 'Ranked by quantity sold.'},
+  'profitable_hint': {'sw': 'Zimepangwa kwa faida: mauzo − bei ya kununua (kabla ya matumizi).', 'en': 'Ranked by profit: sales − buying price (before expenses).'},
+  'not_moving_hint': {'sw': 'Zipo stoo lakini hazijauzwa kipindi hiki. Pesa iliyokaa = stoo × bei ya kununua.', 'en': 'In stock but not sold in this period. Money tied up = stock × buying price.'},
+  'all_selling': {'sw': 'Bidhaa zote zilizopo zimeuzwa', 'en': 'Every product in stock sold something'},
+  'period_months3': {'sw': 'Miezi 3', 'en': '3 months'},
+  'products_sold': {'sw': 'Aina za bidhaa zilizouzwa', 'en': 'Products sold'},
+  'times_sold': {'sw': 'Mara zilizouzwa', 'en': 'Times sold'},
+  'top_stock': {'sw': 'Stoo', 'en': 'Stock'},
+  'at_cost': {'sw': 'kwa bei ya kununua', 'en': 'at buying price'},
 };

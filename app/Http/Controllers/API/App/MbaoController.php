@@ -494,6 +494,21 @@ class MbaoController extends Controller
 
     /* ------------------------------------------------------------- helpers */
 
+    /** Most sold and most profitable products (same numbers as the portal's Top Products). */
+    public function topProducts(Request $request)
+    {
+        $from = $this->date($request->query('from')) ?? Carbon::now()->startOfMonth();
+        $to = $this->date($request->query('to')) ?? Carbon::today();
+        if ($to->lt($from)) {
+            [$from, $to] = [$to, $from];
+        }
+        if ($from->diffInDays($to) > 366) {
+            $from = $to->copy()->subDays(366);
+        }
+
+        return (new \App\Http\Controllers\Stock\ProfitReportController())->topSummary($from, $to);
+    }
+
     private function ensureDayOpen()
     {
         $lock = DayClosure::lockFor(Auth::user());

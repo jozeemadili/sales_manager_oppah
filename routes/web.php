@@ -157,6 +157,7 @@ Route::group(['prefix' => 'v1/','middleware' => ['auth']], function()
     Route::post('edit/item/invoice/tuli', [inventoryManagentController::class, 'EdititemInvoice'])->name('edit-item-invoice-price-tuli');
     Route::get('sales/report/tuli', [inventoryManagentController::class, 'salesReport'])->name('sales-report-tuli');
     Route::get('profit/report/tuli', [\App\Http\Controllers\Tuli\TuliProfitReportController::class, 'index'])->name('profit-report-tuli');
+    Route::get('top-products/tuli', [\App\Http\Controllers\Tuli\TuliProfitReportController::class, 'top'])->name('top-products-tuli');
 
     Route::get('/quick-sale', function () {
         return view('admin.tuli_sales_management.quick-sale');
@@ -177,6 +178,7 @@ Route::group(['prefix' => 'v1/','middleware' => ['auth']], function()
 
     Route::get('expenses/daily', [DailyExpensesController::class, 'index'])->name('daily-expenses');
     Route::get('profit/report', [\App\Http\Controllers\Stock\ProfitReportController::class, 'index'])->name('profit-report');
+    Route::get('top-products', [\App\Http\Controllers\Stock\ProfitReportController::class, 'top'])->name('top-products');
     Route::post('expenses/daily', [DailyExpensesController::class, 'store'])->name('daily-expenses-store');
     Route::post('expenses/daily/types', [DailyExpensesController::class, 'storeType'])->name('daily-expense-types-store');
     Route::post('expenses/daily/{id}', [DailyExpensesController::class, 'update'])->name('daily-expenses-update')->whereNumber('id');

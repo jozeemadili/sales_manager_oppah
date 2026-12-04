@@ -73,6 +73,7 @@
                         <li><a href="{{route('expenses-management')}}" class="{{routeActive('expenses-management')}}">  - Expenses</a></li>
                         <li><a href="{{route('daily-expenses')}}" class="{{routeActive('daily-expenses')}}">  - Daily Expenses</a></li>
                         <li><a href="{{route('profit-report')}}" class="{{routeActive('profit-report')}}">  - Daily Profit</a></li>
+                        <li><a href="{{route('top-products')}}" class="{{routeActive('top-products')}}">  - Top Products</a></li>
                         <li><a href="{{route('product-registration')}}" class="{{routeActive('product-registration')}}">  - Stock Management</a></li>
                         <!-- <li><a href="{{route('operate-sale')}}" class="{{routeActive('operate-sale')}}">  - Operate Sale</a></li> -->
                         <li><a href="{{route('customers-management')}}" class="{{routeActive('customers-management')}}">  - Sales/Customers</a></li>
@@ -103,6 +104,7 @@
                         </li>
                         <li><a href="{{route('sales-report-tuli')}}" class="{{routeActive('sales-report-tuli')}}">  - Sales</a></li>
                         <li><a href="{{route('profit-report-tuli')}}" class="{{routeActive('profit-report-tuli')}}">  - Daily Profit</a></li>
+                        <li><a href="{{route('top-products-tuli')}}" class="{{routeActive('top-products-tuli')}}">  - Top Products</a></li>
                         <!-- <li><a href="#" class="#"> - Operate Sales</a></li>
                         <li><a href="#" class="#"> - Sales Report</a></li> -->
                         </ul>

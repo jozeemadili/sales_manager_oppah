@@ -27,6 +27,7 @@ const Map<String, TileInfo> tileInfo = {
   'stock': TileInfo(Icons.inventory_2_outlined, _purple, '/v1/dashboard'),
   'end_day': TileInfo(Icons.nightlight_round, _red, '/v1/dashboard'),
   'profit': TileInfo(Icons.trending_up, _green, '/v1/profit/report'),
+  'top_products': TileInfo(Icons.emoji_events_outlined, _blue, '/v1/top-products'),
   'trips': TileInfo(Icons.local_shipping_outlined, _blue, '/v1/dashboard'),
   'start_trip': TileInfo(Icons.add_road, _green, '/v1/dashboard'),
   'trip_expense': TileInfo(Icons.local_gas_station_outlined, _orange, '/v1/dashboard'),
@@ -39,7 +40,7 @@ const Map<String, TileInfo> tileInfo = {
 };
 
 /// Hardware cashiers use the Hardware pages of the portal.
-const Map<String, String> _hardwarePaths = {'sell': '/v1/quick-sale', 'profit': '/v1/profit/report/tuli'};
+const Map<String, String> _hardwarePaths = {'sell': '/v1/quick-sale', 'profit': '/v1/profit/report/tuli', 'top_products': '/v1/top-products/tuli'};
 
 String portalPathFor(String key, String homeKind) =>
     (homeKind == 'hardware' ? _hardwarePaths[key] : null) ?? infoFor(key).portalPath;

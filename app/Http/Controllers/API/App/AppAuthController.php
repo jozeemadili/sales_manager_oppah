@@ -139,11 +139,11 @@ class AppAuthController extends Controller
     private function tiles(User $user)
     {
         return match ($user->role) {
-            User::ROLE_MBAO => ['sell', 'invoice', 'payment', 'expense', 'stock', 'end_day'],
-            User::ROLE_HARDWARE => ['sell', 'invoice', 'payment', 'expense', 'stock', 'profit'],
+            User::ROLE_MBAO => ['sell', 'invoice', 'payment', 'expense', 'stock', 'top_products', 'end_day'],
+            User::ROLE_HARDWARE => ['sell', 'invoice', 'payment', 'expense', 'stock', 'profit', 'top_products'],
             User::ROLE_DRIVER => ['trips', 'start_trip', 'trip_expense'],
-            User::ROLE_ADMIN => ['today', 'profit', 'stores', 'approvals', 'reports', 'trucks'],
-            User::ROLE_SUPER_ADMIN => ['today', 'profit', 'stores', 'approvals', 'reports', 'trucks', 'users'],
+            User::ROLE_ADMIN => ['today', 'profit', 'top_products', 'stores', 'approvals', 'reports', 'trucks'],
+            User::ROLE_SUPER_ADMIN => ['today', 'profit', 'top_products', 'stores', 'approvals', 'reports', 'trucks', 'users'],
             default => [],
         };
     }

@@ -54,6 +54,15 @@ user's home is Hardware (`shopApi` in `lib/mbao/shared.dart`):
   expenses = net profit, the goods sold with their profit, and a day-by-day list
   (tap a day to see its detail). The numbers are the portal's Daily Profit numbers.
 
+## Top products (Mbao, Hardware, admins)
+
+**Bidhaa bora** (`lib/screens/top_products_screen.dart`): what sells the most
+(quantity), what earns the most (sales − buying price) and what is in stock
+but did not sell, for today / this week / this month / 3 months. Admins switch
+between Mbao and Hardware. API: `app/v1/{mbao|hardware}/top-products`; the
+numbers come from `ProfitReportController::topSummary()`, the same code as the
+portal's **Top Products** pages (`/v1/top-products`, `/v1/top-products/tuli`).
+
 ## Server side
 
 - `app/Http/Controllers/API/App/AppAuthController.php`: `login`, `me`, `logout`.

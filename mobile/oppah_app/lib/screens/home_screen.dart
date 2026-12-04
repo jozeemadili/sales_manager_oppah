@@ -15,6 +15,7 @@ import '../tiles.dart';
 import '../widgets/common.dart';
 import 'coming_soon_screen.dart';
 import 'settings_screen.dart';
+import 'top_products_screen.dart';
 
 /// The role's home: a green welcome card with the store, then 4-7 big
 /// buttons. Opens from the cached profile, then refreshes from the server.
@@ -97,6 +98,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _screenFor(String key) {
+    // Mbao, Hardware and admins (admins switch module inside the screen).
+    if (key == 'top_products') return const TopProductsScreen();
     if (Session.homeKind == 'mbao') {
       switch (key) {
         case 'sell':

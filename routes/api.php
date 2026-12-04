@@ -52,6 +52,7 @@ Route::prefix('app/v1')->group(function () {
             Route::post('day/end', 'endDay');
             Route::post('day/reopen', 'reopenDay');
             Route::post('deposits', 'deposit');
+            Route::get('top-products', 'topProducts');
         });
 
         // Hardware cashier (same answers as mbao/, no End Day; Daily Profit instead)
@@ -72,6 +73,7 @@ Route::prefix('app/v1')->group(function () {
             Route::post('expenses/types', 'addExpenseType');
             Route::post('expenses/{id}/delete', 'deleteExpense')->whereNumber('id');
             Route::get('profit', 'profit');
+            Route::get('top-products', 'topProducts');
         });
     });
 });

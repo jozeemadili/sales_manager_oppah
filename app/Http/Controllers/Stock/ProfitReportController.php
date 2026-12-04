@@ -31,6 +31,7 @@ class ProfitReportController extends Controller
     protected $expensesTable = 'daily_expenses';
     protected $expenseTypesTable = 'daily_expense_types';
     protected $csvPrefix = 'mbao-daily-profit';
+    protected $topRoute = 'top-products';
 
     public function __construct()
     {
@@ -87,6 +88,144 @@ class ProfitReportController extends Controller
             'dayExpenses' => $dayExpenses,
             'dayRow' => $day ? $days->firstWhere('date', $day) : null,
         ]);
+    }
+
+    /**
+     * Top products: what moves most (quantity sold) and what earns most
+     * (sales − buying price), plus stock that did not sell at all.
+     */
+    public function top(Request $request)
+    {
+        [$from, $to] = $this->period($request);
+        $rows = $this->topProducts($from, $to);
+
+        $sort = in_array($request->sort, ['qty', 'lines', 'sales', 'profit', 'margin'], true) ? $request->sort : 'profit';
+
+        if ($request->input('export') === 'csv') {
+            return $this->topCsv($rows->sortByDesc($sort)->values(), $from, $to);
+        }
+
+        return view('admin.sales_management.top-products', [
+            'route' => $this->topRoute,
+            'moduleLabel' => $this->moduleLabel,
+            'breadcrumb' => $this->breadcrumb,
+            'storeName' => $this->storeName(),
+            'storeNote' => $this->storeNote(),
+            'from' => $from->toDateString(),
+            'to' => $to->toDateString(),
+            'sort' => $sort,
+            'rows' => $rows->sortByDesc($sort)->values(),
+            'moving' => $this->mostMoving($rows),
+            'profitable' => $this->mostProfitable($rows),
+            'notMoving' => $this->notMoving($from, $to),
+            'totals' => [
+                'products' => $rows->count(),
+                'qty' => $rows->sum('qty'),
+                'sales' => $rows->sum('sales'),
+                'profit' => $rows->sum('profit'),
+            ],
+        ]);
+    }
+
+    /** One row per product sold in the period. */
+    public function topProducts(Carbon $from, Carbon $to)
+    {
+        return $this->salesQuery($from, $to)
+            ->groupBy('p.id', 'p.product_name', 'p.unit_of_measuer', 'p.qty_remained')
+            ->get([
+                'p.id', 'p.product_name', 'p.unit_of_measuer', 'p.qty_remained',
+                DB::raw('SUM(s.quantity) as qty'),
+                DB::raw('COUNT(*) as line_count'),
+                DB::raw('COUNT(DISTINCT DATE(s.date_sold)) as day_count'),
+                DB::raw('SUM(s.quantity * s.selling_price) as sales'),
+                DB::raw('SUM(s.quantity * p.purchasing_price) as cost'),
+            ])
+            ->map(function ($r) {
+                $sales = (float) $r->sales;
+                $profit = $sales - (float) $r->cost;
+
+                return [
+                    'id' => (int) $r->id,
+                    'name' => $r->product_name,
+                    'unit' => $r->unit_of_measuer,
+                    'qty' => (float) $r->qty,
+                    'lines' => (int) $r->line_count,
+                    'days' => (int) $r->day_count,
+                    'sales' => $sales,
+                    'cost' => (float) $r->cost,
+                    'profit' => $profit,
+                    'margin' => $sales > 0 ? round($profit / $sales * 100, 1) : null,
+                    'stock' => (float) $r->qty_remained,
+                ];
+            })
+            ->values();
+    }
+
+    /** The staff app's answer (api/app/v1/{mbao|hardware}/top-products). */
+    public function topSummary(Carbon $from, Carbon $to, $limit = 20)
+    {
+        $rows = $this->topProducts($from, $to);
+
+        return [
+            'from' => $from->toDateString(),
+            'to' => $to->toDateString(),
+            'totals' => [
+                'products' => $rows->count(),
+                'qty' => $rows->sum('qty'),
+                'sales' => $rows->sum('sales'),
+                'profit' => $rows->sum('profit'),
+            ],
+            'moving' => $this->mostMoving($rows, $limit)->all(),
+            'profitable' => $this->mostProfitable($rows, $limit)->all(),
+            'not_moving' => $this->notMoving($from, $to, $limit)->all(),
+        ];
+    }
+
+    public function mostMoving($rows, $limit = 10)
+    {
+        return $rows->sort(fn ($a, $b) => [$b['qty'], $b['lines']] <=> [$a['qty'], $a['lines']])->take($limit)->values();
+    }
+
+    public function mostProfitable($rows, $limit = 10)
+    {
+        return $rows->sortByDesc('profit')->take($limit)->values();
+    }
+
+    /** Products with stock that sold nothing in the period, biggest money tied up first. */
+    public function notMoving(Carbon $from, Carbon $to, $limit = 10)
+    {
+        $sold = $this->salesQuery($from, $to)->distinct()->pluck('p.id');
+
+        return DB::table($this->productsTable)
+            ->where('status', 'Active')
+            ->where('store_id', $this->storeId())
+            ->where('qty_remained', '>', 0)
+            ->whereNotIn('id', $sold)
+            ->orderByDesc(DB::raw('qty_remained * purchasing_price'))
+            ->limit($limit)
+            ->get(['id', 'product_name', 'unit_of_measuer', 'qty_remained', 'purchasing_price'])
+            ->map(fn ($p) => [
+                'id' => (int) $p->id,
+                'name' => $p->product_name,
+                'unit' => $p->unit_of_measuer,
+                'stock' => (float) $p->qty_remained,
+                'value' => (float) $p->qty_remained * (float) $p->purchasing_price,
+            ])
+            ->values();
+    }
+
+    protected function topCsv($rows, $from, $to)
+    {
+        $name = str_replace('daily-profit', 'top-products', $this->csvPrefix).'_'.$from->toDateString().'_to_'.$to->toDateString().'.csv';
+
+        return response()->streamDownload(function () use ($rows) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Product', 'Unit', 'Qty sold', 'Times sold', 'Days sold', 'Sales value', 'Cost of goods', 'Profit', 'Margin %', 'Stock left']);
+            foreach ($rows as $r) {
+                fputcsv($out, [$r['name'], $r['unit'], $r['qty'], $r['lines'], $r['days'], round($r['sales'], 2), round($r['cost'], 2), round($r['profit'], 2), $r['margin'] ?? '', $r['stock']]);
+            }
+            fclose($out);
+        }, $name, ['Content-Type' => 'text/csv']);
     }
 
     // Default: this month. A single date works by setting from = to.
