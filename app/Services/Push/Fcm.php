@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Log;
 class Fcm
 {
     const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+    const ANDROID_CHANNEL = 'oppah_alerts'; // same id as the app's lib/push.dart
 
     // send() answers
     const SENT = 'sent';
@@ -53,10 +54,18 @@ class Fcm
                         'token' => $token,
                         'notification' => ['title' => $title, 'body' => $body],
                         'data' => array_map('strval', $data),
-                        // No channel_id: Android uses Firebase's default channel.
+                        // "Oppah alerts" is a high-importance channel made by the
+                        // app, so the message pops over the screen (like WhatsApp).
+                        // Older app versions without it fall back to the default.
                         'android' => [
                             'priority' => 'high',
-                            'notification' => ['sound' => 'default'],
+                            'notification' => [
+                                'channel_id' => self::ANDROID_CHANNEL,
+                                'sound' => 'default',
+                                'default_vibrate_timings' => true,
+                                'notification_priority' => 'PRIORITY_HIGH',
+                                'visibility' => 'PUBLIC',
+                            ],
                         ],
                     ],
                 ]);

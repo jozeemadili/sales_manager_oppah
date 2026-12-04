@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Notification icon tint (Oppah logo green, same as OppahTheme.green). -->
+    <color name="oppah_green">#1E7A4C</color>
+</resources>

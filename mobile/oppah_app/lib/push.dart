@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show Color;
 
 import 'config.dart';
 import 'i18n.dart';
@@ -26,8 +28,13 @@ class Push {
   static bool pendingOpen = false;
   static VoidCallback? onOpen;
 
-  /// Set by the home screen: show a message that came while the app is open.
-  static void Function(String title, String body)? onForeground;
+  /// Android channel for every message. High importance = it pops over the
+  /// screen with sound, like WhatsApp. The server and AndroidManifest use the
+  /// same id. (A channel's importance cannot change once made, so a new
+  /// behaviour needs a new id.)
+  static const channelId = 'oppah_alerts';
+  static final _local = FlutterLocalNotificationsPlugin();
+  static int _localId = 0;
 
   static Future<void> init() async {
     try {
@@ -38,10 +45,14 @@ class Push {
       return;
     }
 
+    await _setUpLocal();
+
+    // While the app is open Android does not show Firebase messages itself:
+    // show it as a normal pop-up notification.
     FirebaseMessaging.onMessage.listen((m) {
       unread.value = unread.value + 1;
       final n = m.notification;
-      if (n != null) onForeground?.call(n.title ?? '', n.body ?? '');
+      if (n != null && Platform.isAndroid) _showLocal(n.title ?? '', n.body ?? '');
     });
     FirebaseMessaging.onMessageOpenedApp.listen((_) {
       pendingOpen = true;
@@ -51,6 +62,61 @@ class Push {
       // The app was started by tapping a message.
       if (await FirebaseMessaging.instance.getInitialMessage() != null) pendingOpen = true;
     } catch (_) {}
+  }
+
+  static Future<void> _setUpLocal() async {
+    try {
+      await _local.initialize(
+        settings: const InitializationSettings(
+          android: AndroidInitializationSettings('ic_stat_oppah'),
+          // iOS asks for permission through Firebase (register()).
+          iOS: DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
+          ),
+        ),
+        onDidReceiveNotificationResponse: (_) {
+          pendingOpen = true;
+          onOpen?.call();
+        },
+      );
+      await _local
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+          ?.createNotificationChannel(AndroidNotificationChannel(
+            channelId,
+            tr('ntf_channel'),
+            description: tr('ntf_channel_hint'),
+            importance: Importance.high,
+          ));
+      // iOS shows the banner itself while the app is open.
+      await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(alert: true, badge: true, sound: true);
+    } catch (e) {
+      debugPrint('Local notifications off: $e');
+    }
+  }
+
+  static Future<void> _showLocal(String title, String body) async {
+    try {
+      await _local.show(
+        id: _localId++,
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            channelId,
+            tr('ntf_channel'),
+            channelDescription: tr('ntf_channel_hint'),
+            importance: Importance.high,
+            priority: Priority.high,
+            color: const Color(0xFF1E7A4C),
+            styleInformation: BigTextStyleInformation(body),
+          ),
+        ),
+      );
+    } catch (e) {
+      debugPrint('Show notification failed: $e');
+    }
   }
 
   /// After login and on every start with a saved login. Safe to call often.

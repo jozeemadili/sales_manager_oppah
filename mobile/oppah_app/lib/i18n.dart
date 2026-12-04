@@ -497,6 +497,8 @@ const Map<String, Map<String, String>> _words = {
   'ntf_none_hint': {'sw': 'Mambo muhimu yakitokea yataonekana hapa', 'en': 'Important things will show up here'},
   'ntf_more': {'sw': 'Onyesha zaidi', 'en': 'Show more'},
   'ntf_test': {'sw': 'Jaribu arifa', 'en': 'Test notification'},
+  'ntf_channel': {'sw': 'Arifa za Oppah', 'en': 'Oppah alerts'},
+  'ntf_channel_hint': {'sw': 'Matukio ya biashara: kufunga siku, benki, matumizi, idhini', 'en': 'Business events: End Day, bank, expenses, approvals'},
   'ntf_test_sent': {'sw': 'Jaribio limetumwa kwenye simu hii', 'en': 'Test sent to this phone'},
   'ntf_test_inbox': {'sw': 'Jaribio limeongezwa hapa. Arifa za simu bado hazijawashwa', 'en': 'Test added here. Phone push is not switched on yet'},
 };

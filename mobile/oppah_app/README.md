@@ -158,6 +158,15 @@ App side (lib/push.dart): Android push turns on when
 `tz.co.oppah.oppah_app`) is in the build; without it the app builds and runs,
 with the Arifa list only. iOS needs APNs set up in Firebase first.
 
+Messages go to the Android channel `oppah_alerts` ("Arifa za Oppah"), made by
+the app with high importance so they pop over the screen like WhatsApp, also
+while the app is open (shown with flutter_local_notifications). The server's
+`Fcm::ANDROID_CHANNEL` must match. A channel's importance cannot be changed
+after it is made: for a different behaviour use a new channel id. Some phones
+(Tecno, Infinix, Xiaomi, Samsung) still hide pop-ups for new apps: Settings >
+Apps > Oppah > Notifications > Arifa za Oppah > turn on "Pop on screen" /
+"Floating notifications".
+
 ## Server side
 
 - `app/Http/Controllers/API/App/AppAuthController.php`: `login`, `me`, `logout`.

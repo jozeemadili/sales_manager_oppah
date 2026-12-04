@@ -30,6 +30,18 @@
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <!-- Push: every message goes to the "Oppah alerts" channel (high
+             importance, so it pops over the screen like WhatsApp). The app
+             creates the channel at start (lib/push.dart). -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="oppah_alerts" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_oppah" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/oppah_green" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

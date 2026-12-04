@@ -44,9 +44,6 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _refresh();
     Push.register();
-    Push.onForeground = (title, body) {
-      if (mounted) toast(context, body.isEmpty ? title : '$title: $body');
-    };
     Push.onOpen = _openFromPush;
     // Opened by tapping a message: show Arifa once home is up.
     WidgetsBinding.instance.addPostFrameCallback((_) => _openFromPush());
@@ -55,7 +52,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     Push.onOpen = null;
-    Push.onForeground = null;
     super.dispose();
   }
 
