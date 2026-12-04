@@ -7,6 +7,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of the bank slip / Piga picha ya risiti ya benki</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a photo of the bank slip / Chagua picha ya risiti ya benki</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Open Oppah with Face ID / Fungua Oppah kwa Face ID</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

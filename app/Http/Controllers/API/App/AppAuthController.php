@@ -96,6 +96,12 @@ class AppAuthController extends Controller
             ? Store::where('status', 'Active')->orderBy('id')->get(['id', 'name'])
             : collect($store ? [$store->only(['id', 'name'])] : []);
 
+        // Hardware has its own single store (office_location is the Mbao store).
+        if ($user->role === User::ROLE_HARDWARE) {
+            $store = \App\Models\StoresTuli::where('company_id', $user->company_id)->where('status', 'Active')->orderBy('id')->first();
+            $stores = collect($store ? [$store->only(['id', 'name'])] : []);
+        }
+
         return [
             'user' => [
                 'id' => $user->id,

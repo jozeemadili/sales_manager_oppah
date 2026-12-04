@@ -21,12 +21,52 @@ here (Phase 3).
   page of the portal.
 - Settings: language, change PIN, fingerprint on/off, log out.
 
+## What is built (Phase 2 · Mbao cashier)
+
+- **Uza sasa** (cash sale): pick products, change qty/price (a lower price is a
+  discount), amount received with quick chips, change shown big, receipt
+  `QUICK-…` shared to WhatsApp; list of today's cash sales.
+- **Ankara mpya** (new invoice): pick or add a customer, items, confirm now
+  and/or take part payment now.
+- **Pokea malipo**: invoices (unpaid / today / pending / all), total owed,
+  confirm a pending invoice, take payment ("Lipa yote"), send to the customer on
+  WhatsApp with the PDF link.
+- **Wateja**: search, what each customer owes, add customer.
+- **Matumizi**: today / yesterday / pick date (7 days back for cashiers),
+  expense types, add type, delete own entries.
+- **Funga siku**: the same figures as the portal's End Day, bank deposit with
+  slip photo (camera or gallery), close the day. After closing, every write
+  is refused (HTTP 423) until 06:00, and the app shows it.
+- **Stoo**: product list with stock left.
+- Every write sends a `uuid`, so a retry on a bad network never saves twice.
+
+## What is built (Hardware cashier)
+
+The same screens as Mbao (`lib/mbao/`), pointed at `app/v1/hardware` when the
+user's home is Hardware (`shopApi` in `lib/mbao/shared.dart`):
+
+- **Uza sasa**, **Ankara mpya**, **Pokea malipo**, **Wateja**, **Matumizi**,
+  **Stoo**, which work as in Mbao. Receipts are `HW-…`. Hardware invoices have no
+  public PDF link, so the PDF button is hidden.
+- A payment needs the invoice confirmed first (stock is taken out on confirm).
+- No End Day. Instead, **Faida ya siku** (`lib/hardware/profit_screen.dart`)
+  shows today / yesterday / this week / this month: sales − cost of goods −
+  expenses = net profit, the goods sold with their profit, and a day-by-day list
+  (tap a day to see its detail). The numbers are the portal's Daily Profit numbers.
+
 ## Server side
 
 - `app/Http/Controllers/API/App/AppAuthController.php`: `login`, `me`, `logout`.
 - `app/Http/Middleware/EnsureAppUser.php` (`app.user`): app token, active staff
   role, admin store choice.
 - Routes in `routes/api.php` under `app/v1`.
+- Phase 2: `app/Http/Controllers/API/App/MbaoController.php` (routes under
+  `app/v1/mbao`), `app/Services/MbaoSales.php` (cash sale, invoice, confirm,
+  pay) and `app/Services/MbaoDay.php` (End Day figures, reusing
+  `Reports\Summary` so app and portal always agree).
+- Hardware: `app/Http/Controllers/API/App/HardwareController.php` (routes under
+  `app/v1/hardware`), `app/Services/HardwareSales.php` and
+  `app/Services/HardwareProfit.php` (extends `TuliProfitReportController`).
 
 ## Run it
 

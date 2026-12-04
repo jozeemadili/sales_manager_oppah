@@ -30,6 +30,49 @@ Route::prefix('app/v1')->group(function () {
     Route::middleware(['auth:sanctum', 'app.user'])->group(function () {
         Route::get('me', [AppAuthController::class, 'me']);
         Route::post('logout', [AppAuthController::class, 'logout']);
+
+        // Phase 2: Mbao cashier
+        Route::prefix('mbao')->controller(\App\Http\Controllers\API\App\MbaoController::class)->group(function () {
+            Route::get('products', 'products');
+            Route::post('cash-sales', 'cashSale');
+            Route::get('cash-sales/today', 'cashSalesToday');
+            Route::get('cash-sales/{id}', 'cashReceipt')->whereNumber('id');
+            Route::get('customers', 'customers');
+            Route::post('customers', 'addCustomer');
+            Route::get('invoices', 'invoices');
+            Route::post('invoices', 'createInvoice');
+            Route::get('invoices/{id}', 'invoiceShow')->whereNumber('id');
+            Route::post('invoices/{id}/confirm', 'confirmInvoice')->whereNumber('id');
+            Route::post('invoices/{id}/pay', 'payInvoice')->whereNumber('id');
+            Route::get('expenses', 'expenses');
+            Route::post('expenses', 'addExpense');
+            Route::post('expenses/types', 'addExpenseType');
+            Route::post('expenses/{id}/delete', 'deleteExpense')->whereNumber('id');
+            Route::get('day', 'day');
+            Route::post('day/end', 'endDay');
+            Route::post('day/reopen', 'reopenDay');
+            Route::post('deposits', 'deposit');
+        });
+
+        // Hardware cashier (same answers as mbao/, no End Day; Daily Profit instead)
+        Route::prefix('hardware')->controller(\App\Http\Controllers\API\App\HardwareController::class)->group(function () {
+            Route::get('products', 'products');
+            Route::post('cash-sales', 'cashSale');
+            Route::get('cash-sales/today', 'cashSalesToday');
+            Route::get('cash-sales/{id}', 'cashReceipt')->whereNumber('id');
+            Route::get('customers', 'customers');
+            Route::post('customers', 'addCustomer');
+            Route::get('invoices', 'invoices');
+            Route::post('invoices', 'createInvoice');
+            Route::get('invoices/{id}', 'invoiceShow')->whereNumber('id');
+            Route::post('invoices/{id}/confirm', 'confirmInvoice')->whereNumber('id');
+            Route::post('invoices/{id}/pay', 'payInvoice')->whereNumber('id');
+            Route::get('expenses', 'expenses');
+            Route::post('expenses', 'addExpense');
+            Route::post('expenses/types', 'addExpenseType');
+            Route::post('expenses/{id}/delete', 'deleteExpense')->whereNumber('id');
+            Route::get('profit', 'profit');
+        });
     });
 });
 

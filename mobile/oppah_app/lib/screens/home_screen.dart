@@ -2,6 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../i18n.dart';
+import '../hardware/profit_screen.dart';
+import '../mbao/end_day_screen.dart';
+import '../mbao/expenses_screen.dart';
+import '../mbao/invoice_screens.dart';
+import '../mbao/sell_screen.dart';
+import '../mbao/shared.dart';
 import '../main.dart';
 import '../session.dart';
 import '../theme.dart';
@@ -84,8 +90,47 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _openTile(String key) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => ComingSoonScreen(tileKey: key)));
+  Future<void> _openTile(String key) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _screenFor(key)));
+    // Selling or End Day may have changed the day state shown on the card.
+    if (mounted && Session.homeKind == 'mbao') _refresh();
+  }
+
+  Widget _screenFor(String key) {
+    if (Session.homeKind == 'mbao') {
+      switch (key) {
+        case 'sell':
+          return const SellScreen();
+        case 'invoice':
+          return const NewInvoiceScreen();
+        case 'payment':
+          return const InvoicesScreen();
+        case 'expense':
+          return const ExpensesScreen();
+        case 'stock':
+          return ProductPicker(onlyInStock: false, title: tr('stock_title'));
+        case 'end_day':
+          return const EndDayScreen();
+      }
+    }
+    if (Session.homeKind == 'hardware') {
+      // Same selling screens as Mbao; they call hardware/ (see shopApi).
+      switch (key) {
+        case 'sell':
+          return const SellScreen();
+        case 'invoice':
+          return const NewInvoiceScreen();
+        case 'payment':
+          return const InvoicesScreen();
+        case 'expense':
+          return const ExpensesScreen();
+        case 'stock':
+          return ProductPicker(onlyInStock: false, title: tr('stock_title'));
+        case 'profit':
+          return const ProfitScreen();
+      }
+    }
+    return ComingSoonScreen(tileKey: key);
   }
 
   String get _greeting {

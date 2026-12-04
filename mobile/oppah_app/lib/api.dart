@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 
@@ -37,7 +38,34 @@ class Api {
         if (storeId != null) 'X-Store-Id': '$storeId',
       };
 
-  Future<Map<String, dynamic>> get(String path) => _send(() => http.get(_uri(path), headers: _headers));
+  Future<Map<String, dynamic>> get(String path, [Map<String, dynamic>? query]) {
+    var uri = _uri(path);
+    final q = {for (final e in (query ?? {}).entries) if (e.value != null && '${e.value}'.isNotEmpty) e.key: '${e.value}'};
+    if (q.isNotEmpty) uri = uri.replace(queryParameters: q);
+    return _send(() => http.get(uri, headers: _headers));
+  }
+
+  /// Form post with files (bank slip photos). [files]: field name -> paths.
+  Future<Map<String, dynamic>> upload(String path, Map<String, String> fields, Map<String, List<String>> files) {
+    return _send(() async {
+      final req = http.MultipartRequest('POST', _uri(path))
+        ..headers.addAll(Map.of(_headers)..remove('Content-Type'))
+        ..fields.addAll(fields);
+      for (final entry in files.entries) {
+        for (final file in entry.value) {
+          req.files.add(await http.MultipartFile.fromPath('${entry.key}[]', file));
+        }
+      }
+      return http.Response.fromStream(await req.send().timeout(const Duration(seconds: 90)));
+    });
+  }
+
+  /// Id the app gives each new entry, so a retry after a dropped connection
+  /// is recognised by the server and not saved twice.
+  static String newUuid() {
+    final r = Random.secure();
+    return List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  }
 
   Future<Map<String, dynamic>> post(String path, [Map<String, dynamic>? body]) =>
       _send(() => http.post(_uri(path), headers: _headers, body: jsonEncode(body ?? {})));

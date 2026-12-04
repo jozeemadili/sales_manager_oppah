@@ -67,7 +67,7 @@ class Summary extends Component
     // The dashboard shows the user's current store (cashiers: their own store;
     // admins: the store picked in the header switcher). Re-resolved on every
     // load so the public property can't be pointed at another store.
-    private function useMainStore()
+    protected function useMainStore()
     {
         $store = Store::current();
         // -1 = no store assigned: matches nothing rather than every store.
@@ -75,7 +75,7 @@ class Summary extends Component
         $this->chartStoreName = $store ? $store->name : 'No store assigned';
     }
 
-    private function loadData()
+    protected function loadData()
     {
         $this->useMainStore();
         $this->loadDayLock();
@@ -309,7 +309,7 @@ class Summary extends Component
         ]);
     }
 
-    private function loadDayLock()
+    protected function loadDayLock()
     {
         $lock = DayClosure::activeLock($this->storeId !== 'all' ? $this->storeId : null);
 
@@ -325,7 +325,7 @@ class Summary extends Component
      * Everything shown on the End Day preview and PDF, as plain arrays so it
      * can be stored with the closing and re-printed later unchanged.
      */
-    private function endDaySnapshot()
+    protected function endDaySnapshot()
     {
         $this->loadData();
         $today = Carbon::today();
@@ -553,13 +553,13 @@ class Summary extends Component
         $this->loadData();
     }
 
-    private function mbaoDeposits()
+    protected function mbaoDeposits()
     {
         return BankDeposist::where('source', BankDeposist::SOURCE_MBAO)
             ->when($this->storeId !== 'all', fn ($q) => $q->where('store_id', $this->storeId));
     }
 
-    private function depositedToday()
+    protected function depositedToday()
     {
         return (float) $this->mbaoDeposits()
             ->whereDate('balance_date', Carbon::today())
