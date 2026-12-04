@@ -7,6 +7,7 @@ import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'push.dart';
 
 /// The logged-in user: token and PIN in the phone's secure storage, the
 /// profile (role, store, home tiles) cached so the home screen opens even
@@ -68,6 +69,7 @@ class Session {
   }
 
   static Future<void> logout() async {
+    await Push.unregister();
     try {
       if (api.token != null) await api.post('logout');
     } catch (_) {}

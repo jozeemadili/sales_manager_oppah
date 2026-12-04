@@ -153,6 +153,11 @@ the tables, so it sees entries from the portal and the app. Each event has a
 dedupe key, so nothing is sent twice. The list works without Firebase; push to
 the phone starts once `FCM_CREDENTIALS` points at the service account file.
 
+App side (lib/push.dart): Android push turns on when
+`android/app/google-services.json` (from the Firebase console, package
+`tz.co.oppah.oppah_app`) is in the build; without it the app builds and runs,
+with the Arifa list only. iOS needs APNs set up in Firebase first.
+
 ## Server side
 
 - `app/Http/Controllers/API/App/AppAuthController.php`: `login`, `me`, `logout`.

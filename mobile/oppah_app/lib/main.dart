@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'config.dart';
 import 'i18n.dart';
+import 'push.dart';
 import 'screens/home_screen.dart';
 import 'screens/language_screen.dart';
 import 'screens/lock_screen.dart';
@@ -17,6 +18,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   await Lang.load();
+  await Push.init();
   final firstRun = await Lang.needsChoice();
   final loggedIn = await Session.restore();
   final hasPin = loggedIn && await Session.hasPin();

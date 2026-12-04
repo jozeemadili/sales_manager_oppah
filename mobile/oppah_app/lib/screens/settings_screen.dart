@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../config.dart';
 import '../i18n.dart';
 import '../main.dart';
+import '../push.dart';
 import '../session.dart';
 import '../theme.dart';
 import 'pin_setup_screen.dart';
@@ -101,6 +102,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 selected: {Lang.code.value},
                 onSelectionChanged: (s) async {
                   await Lang.set(s.first);
+                  Push.languageChanged();
                   if (mounted) setState(() {});
                 },
               ),

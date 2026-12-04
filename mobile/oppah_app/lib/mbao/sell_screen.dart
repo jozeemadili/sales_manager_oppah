@@ -76,7 +76,7 @@ class _SellScreenState extends State<SellScreen> {
         'uuid': _uuid,
         'received': _got,
         'items': [
-          for (final l in _cart) {'product_id': l.id, 'qty': l.qty, if (l.discounted) 'price': l.price},
+          for (final l in _cart) {'product_id': l.id, 'qty': l.qty, if (l.priceChanged) 'price': l.price},
         ],
       });
       if (!mounted) return;

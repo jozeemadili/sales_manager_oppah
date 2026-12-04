@@ -15,6 +15,7 @@ import '../mbao/invoice_screens.dart';
 import '../mbao/sell_screen.dart';
 import '../mbao/shared.dart';
 import '../main.dart';
+import '../push.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../tiles.dart';
@@ -37,12 +38,31 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _offline = false;
   bool _loading = false;
   Map<String, dynamic>? _owner; // admins: today across every business
-  int _unread = 0; // Arifa not read yet
 
   @override
   void initState() {
     super.initState();
     _refresh();
+    Push.register();
+    Push.onForeground = (title, body) {
+      if (mounted) toast(context, body.isEmpty ? title : '$title: $body');
+    };
+    Push.onOpen = _openFromPush;
+    // Opened by tapping a message: show Arifa once home is up.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openFromPush());
+  }
+
+  @override
+  void dispose() {
+    Push.onOpen = null;
+    Push.onForeground = null;
+    super.dispose();
+  }
+
+  void _openFromPush() {
+    if (!Push.pendingOpen || !mounted || AutoLock.locked) return;
+    Push.pendingOpen = false;
+    _openNotifications();
   }
 
   Future<void> _refresh() async {
@@ -77,7 +97,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadUnread() async {
     try {
       final res = await Session.api.get('notifications/unread');
-      if (mounted) setState(() => _unread = (res['unread'] as num?)?.toInt() ?? 0);
+      Push.unread.value = (res['unread'] as num?)?.toInt() ?? 0;
     } on ApiException catch (_) {}
   }
 
@@ -208,15 +228,18 @@ class _HomeScreenState extends State<HomeScreen> {
         ]),
         actions: [
           if (_loading) const Padding(padding: EdgeInsets.all(16), child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))),
-          IconButton(
-            iconSize: 28,
-            tooltip: tr('ntf_title'),
-            icon: Badge(
-              isLabelVisible: _unread > 0,
-              label: Text(_unread > 99 ? '99+' : '$_unread'),
-              child: Icon(_unread > 0 ? Icons.notifications : Icons.notifications_outlined),
+          ValueListenableBuilder<int>(
+            valueListenable: Push.unread,
+            builder: (context, unread, _) => IconButton(
+              iconSize: 28,
+              tooltip: tr('ntf_title'),
+              icon: Badge(
+                isLabelVisible: unread > 0,
+                label: Text(unread > 99 ? '99+' : '$unread'),
+                child: Icon(unread > 0 ? Icons.notifications : Icons.notifications_outlined),
+              ),
+              onPressed: _openNotifications,
             ),
-            onPressed: _openNotifications,
           ),
           IconButton(
             iconSize: 28,

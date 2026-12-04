@@ -28,7 +28,8 @@ class HardwareSales
 
     /**
      * Completed walk-in sale. $items: [['product_id', 'qty', 'price'?]].
-     * A price below the selling price is recorded as a discount, like the
+     * A price below the selling price is recorded as a discount (a higher
+     * price is allowed and sold as is), like the
      * portal's discount button.
      */
     public static function cashSale(User $user, array $items, float $received)
@@ -41,8 +42,9 @@ class HardwareSales
                 $original = (float) $line['product']->selling_price;
                 $price = isset($line['price']) && $line['price'] !== null ? round((float) $line['price'], 2) : $original;
 
-                if ($price <= 0 || ($original > 0 && $price > $original)) {
-                    self::fail('items', 'Price for '.$line['product']->product_name.' must be above 0 and not above '.number_format($original).'. / Bei ya '.$line['product']->product_name.' iwe juu ya 0 na isizidi '.number_format($original).'.');
+                // The cashier may go below (discount) or above the selling price.
+                if ($price <= 0) {
+                    self::fail('items', 'Price for '.$line['product']->product_name.' must be above 0. / Bei ya '.$line['product']->product_name.' iwe juu ya 0.');
                 }
 
                 $line['original'] = $original;

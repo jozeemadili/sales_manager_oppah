@@ -53,9 +53,10 @@ class Fcm
                         'token' => $token,
                         'notification' => ['title' => $title, 'body' => $body],
                         'data' => array_map('strval', $data),
+                        // No channel_id: Android uses Firebase's default channel.
                         'android' => [
                             'priority' => 'high',
-                            'notification' => ['channel_id' => 'oppah', 'sound' => 'default'],
+                            'notification' => ['sound' => 'default'],
                         ],
                     ],
                 ]);

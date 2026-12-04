@@ -1,0 +1,106 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+
+import 'config.dart';
+import 'i18n.dart';
+import 'session.dart';
+
+/// Push messages (Firebase). Gives the server this phone's token after login
+/// so the owner's events reach the phone. When Firebase is not set up (no
+/// google-services.json in the build) everything here quietly does nothing;
+/// the Arifa list in the app still works.
+class Push {
+  static bool _ready = false;
+  static String? _token;
+  static StreamSubscription? _refresh;
+
+  /// Unread count for the home bell; bumped when a message arrives.
+  static final unread = ValueNotifier<int>(0);
+
+  /// A message in the tray was tapped: the home screen opens Arifa (after
+  /// the PIN, if the app was locked).
+  static bool pendingOpen = false;
+  static VoidCallback? onOpen;
+
+  /// Set by the home screen: show a message that came while the app is open.
+  static void Function(String title, String body)? onForeground;
+
+  static Future<void> init() async {
+    try {
+      await Firebase.initializeApp();
+      _ready = true;
+    } catch (e) {
+      debugPrint('Push off: $e');
+      return;
+    }
+
+    FirebaseMessaging.onMessage.listen((m) {
+      unread.value = unread.value + 1;
+      final n = m.notification;
+      if (n != null) onForeground?.call(n.title ?? '', n.body ?? '');
+    });
+    FirebaseMessaging.onMessageOpenedApp.listen((_) {
+      pendingOpen = true;
+      onOpen?.call();
+    });
+    try {
+      // The app was started by tapping a message.
+      if (await FirebaseMessaging.instance.getInitialMessage() != null) pendingOpen = true;
+    } catch (_) {}
+  }
+
+  /// After login and on every start with a saved login. Safe to call often.
+  static Future<void> register() async {
+    if (!_ready || Session.api.token == null) return;
+    try {
+      final fm = FirebaseMessaging.instance;
+      await fm.requestPermission(alert: true, badge: true, sound: true);
+      // The classic FCM registration token: what the server's HTTP v1 send
+      // expects (the newer register()/onRegistered gives an installation id).
+      // ignore: deprecated_member_use
+      final token = await fm.getToken();
+      if (token == null) return;
+      _token = token;
+      await _send(token);
+      // ignore: deprecated_member_use
+      _refresh ??= fm.onTokenRefresh.listen((t) {
+        _token = t;
+        _send(t);
+      });
+    } catch (e) {
+      debugPrint('Push register failed: $e');
+    }
+  }
+
+  /// The language changed: the server sends push texts in this language.
+  static Future<void> languageChanged() async {
+    if (_token != null) await _send(_token!);
+  }
+
+  static Future<void> _send(String token) async {
+    if (Session.api.token == null) return;
+    try {
+      await Session.api.post('devices', {
+        'fcm_token': token,
+        'platform': Platform.isIOS ? 'ios' : 'android',
+        'lang': Lang.code.value,
+        'app_version': Config.version,
+      });
+    } catch (_) {
+      // Next start tries again.
+    }
+  }
+
+  /// Before logout (the server also drops it with the login token).
+  static Future<void> unregister() async {
+    final token = _token;
+    if (!_ready || token == null || Session.api.token == null) return;
+    try {
+      await Session.api.post('devices/remove', {'fcm_token': token});
+    } catch (_) {}
+  }
+}

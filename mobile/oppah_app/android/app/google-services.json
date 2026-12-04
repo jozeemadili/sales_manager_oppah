@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "949070880611",
+    "project_id": "oppah-app",
+    "storage_bucket": "oppah-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:949070880611:android:f411a925a661065152fd56",
+        "android_client_info": {
+          "package_name": "tz.co.oppah.oppah_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC2haMjL1WFbTg318w2E98xS0MbjVKeZIA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

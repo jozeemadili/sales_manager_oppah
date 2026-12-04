@@ -74,6 +74,8 @@ class CartLine {
   double get stock => (product['stock'] as num).toDouble();
   double get total => qty * price;
   bool get discounted => price < normalPrice;
+  bool get raised => price > normalPrice;
+  bool get priceChanged => price != normalPrice;
 }
 
 /// Opens WhatsApp with a message, to [phone] (255...) or letting the user pick the chat.
@@ -311,7 +313,7 @@ class CartLineCard extends StatelessWidget {
                 padding: const EdgeInsets.all(8),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Text('× ${money(line.price)}${priceEditable ? '  ✎' : ''}',
-                      style: TextStyle(color: line.discounted ? OppahTheme.yellowInk : OppahTheme.muted, fontWeight: FontWeight.w600)),
+                      style: TextStyle(color: line.discounted ? OppahTheme.yellowInk : (line.raised ? OppahTheme.green : OppahTheme.muted), fontWeight: FontWeight.w600)),
                   Text('${tr('tsh')} ${money(line.total)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 ]),
               ),
@@ -320,6 +322,8 @@ class CartLineCard extends StatelessWidget {
           if (over) Text('${tr('more_than_stock')} (${qtyText(line.stock)} ${tr('stock_left')})', style: const TextStyle(color: OppahTheme.red, fontSize: 13)),
           if (line.discounted)
             Text('${tr('discount')}: ${money(line.normalPrice - line.price)} × ${qtyText(line.qty)}', style: const TextStyle(color: OppahTheme.yellowInk, fontSize: 13)),
+          if (line.raised)
+            Text('${tr('price_up')}: +${money(line.price - line.normalPrice)} × ${qtyText(line.qty)}', style: const TextStyle(color: OppahTheme.green, fontSize: 13)),
         ]),
       ),
     );
@@ -352,12 +356,26 @@ class CartLineCard extends StatelessWidget {
     final v = await _ask(context, tr('edit_price'), Column(mainAxisSize: MainAxisSize.min, children: [
       MoneyField(controller: c, label: tr('price'), autofocus: true),
       const SizedBox(height: 8),
-      Text('${tr('price_rule')}: ${money(line.normalPrice)}', style: const TextStyle(color: OppahTheme.muted)),
+      Text('${tr('price_normal')}: ${money(line.normalPrice)}', style: const TextStyle(color: OppahTheme.muted)),
     ]), () => parseMoney(c.text));
-    if (v != null && v > 0) {
-      line.price = v > line.normalPrice ? line.normalPrice : v;
-      onChanged();
+    if (v == null || v <= 0 || !context.mounted) return;
+    // Far above the normal price is usually a typo (an extra 0): ask first.
+    if (line.normalPrice > 0 && v > line.normalPrice * 2) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(tr('price_high_q')),
+          content: Text('${tr('tsh')} ${money(v)}\n${tr('price_normal')}: ${tr('tsh')} ${money(line.normalPrice)}'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('yes_price'))),
+          ],
+        ),
+      );
+      if (ok != true) return;
     }
+    line.price = v;
+    onChanged();
   }
 
   Future<double?> _ask(BuildContext context, String title, Widget field, double Function() read) => showDialog<double>(
