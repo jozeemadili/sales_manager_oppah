@@ -21,6 +21,7 @@ class TuliProfitReportController extends ProfitReportController
     protected $expenseTypesTable = 'daily_expense_types_tuli';
     protected $csvPrefix = 'hardware-daily-profit';
     protected $topRoute = 'top-products-tuli';
+    protected $walkInCustomer = 1; // HardwareSales::WALK_IN_CUSTOMER
 
     // Hardware has one store.
     protected function storeId()

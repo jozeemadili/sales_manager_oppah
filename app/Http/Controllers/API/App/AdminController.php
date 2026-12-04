@@ -6,12 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Models\BankDepositFile;
 use App\Services\HardwareProfit;
 use App\Services\OwnerDebts;
+use App\Http\Controllers\OwnerReportExportController;
 use App\Services\OwnerOverview;
+use App\Services\OwnerReports;
 use App\Services\TruckProfit;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 
 /**
  * Owner (admin) screens of the staff app, Phase 4: the 360° view of Mbao
@@ -123,6 +126,25 @@ class AdminController extends Controller
             : (new OwnerOverview())->mbaoProfit($this->storeParam($request->query('store')));
 
         return $source->topSummary($from, $to);
+    }
+
+    /**
+     * Ripoti: type=sales|invoices|expenses|stock, module=mbao|hardware,
+     * store (Mbao, empty = every store), from, to. Also gives short-lived
+     * Excel and PDF links the app opens in the browser.
+     */
+    public function reports(Request $request)
+    {
+        [$from, $to] = $this->period($request, Carbon::now()->startOfMonth());
+        $type = in_array($request->query('type'), OwnerReports::TYPES, true) ? $request->query('type') : 'sales';
+        $module = in_array($request->query('module'), OwnerReports::MODULES, true) ? $request->query('module') : 'mbao';
+        $store = $module === 'mbao' ? $this->storeParam($request->query('store')) : null;
+
+        $params = ['type' => $type, 'module' => $module, 'store' => $store, 'from' => $from->toDateString(), 'to' => $to->toDateString(), 'u' => Auth::id()];
+        $link = fn ($format) => URL::temporarySignedRoute('owner-report-export', now()->addMinutes(OwnerReportExportController::LINK_MINUTES), $params + ['format' => $format]);
+
+        return (new OwnerReports())->report($type, $module, $store, $from, $to)
+            + ['exports' => ['excel' => $link('excel'), 'pdf' => $link('pdf')]];
     }
 
     /* ------------------------------------------------------------- helpers */

@@ -97,6 +97,18 @@ Hardware, Trucks); only Users (Watumiaji) is Super Admin only.
   **Tuma deni kwa WhatsApp** (a statement message; Mbao adds the signed
   statement PDF link, the same one as the QR on printed reminders).
 
+## Ripoti (Phase 4.6 · admins)
+
+`lib/admin/reports_screen.dart`, `admin/reports?type=&module=&store=&from=&to=`.
+Tabs: **Mauzo** (cash vs invoice sales, cost, gross profit, per store, per
+day), **Ankara** (invoices by status: count, amount, paid, owing), **Matumizi**
+(expenses by type with share) and **Stoo** (stock value at buying and selling
+price, running low ≤ 10, out of stock). Mbao: one store or all; Hardware.
+Today / week / month / last month, or any dates (calendar button, max 1
+year). **Excel** and **PDF** open the full report in the phone's browser
+through a signed link that works for 30 minutes (`/r/{type}`, no login).
+The app lists the first 200 rows; Excel/PDF have all of them.
+
 ## Server side
 
 - `app/Http/Controllers/API/App/AppAuthController.php`: `login`, `me`, `logout`.
@@ -116,6 +128,11 @@ Hardware, Trucks); only Users (Watumiaji) is Super Admin only.
   `ProfitReportController::forStores()` gives Mbao profit for several stores.
 - Maduka / Madeni (4.2, 4.3): same `AdminController`, plus
   `OwnerOverview::storesFull/storeDetail/reopenDay` and `app/Services/OwnerDebts.php`.
+- Ripoti (4.6): `app/Services/OwnerReports.php` (sales and expenses reuse
+  `ProfitReportController::salesSplit/expenseRows`, so they match Daily
+  Profit), `app/Http/Controllers/OwnerReportExportController.php` (signed
+  route `owner-report-export`), `app/Exports/OwnerReportExport.php` (xlsx) and
+  `resources/views/admin/reports/owner-report-pdf.blade.php`.
 
 ## Run it
 

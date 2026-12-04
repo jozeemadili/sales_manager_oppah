@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../admin/debts_screen.dart';
 import '../admin/overview_screen.dart';
+import '../admin/reports_screen.dart';
 import '../admin/stores_screen.dart';
 import '../api.dart';
 import '../i18n.dart';
@@ -125,6 +126,8 @@ class _HomeScreenState extends State<HomeScreen> {
           return const StoresScreen();
         case 'debts':
           return const DebtsScreen();
+        case 'reports':
+          return const ReportsScreen();
       }
     }
     if (Session.homeKind == 'mbao') {

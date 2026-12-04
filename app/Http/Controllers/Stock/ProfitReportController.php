@@ -36,6 +36,9 @@ class ProfitReportController extends Controller
     // null = the current store; a list = these stores together (owner view).
     protected $storeIds = null;
 
+    // customer_id of a cash (walk-in) sale; anything else is an invoice sale.
+    protected $walkInCustomer = 0;
+
     public function __construct()
     {
         $this->middleware(function ($request, $next) {
@@ -284,6 +287,38 @@ class ProfitReportController extends Controller
                 'description' => $e->description,
             ])->all(),
         ];
+    }
+
+    /** Owner reports: sales per day split into cash (walk-in) and invoices, newest first. */
+    public function salesSplit(Carbon $from, Carbon $to)
+    {
+        $cash = '(s.customer_id IS NULL OR s.customer_id = '.(int) $this->walkInCustomer.')';
+        $rows = $this->salesQuery($from, $to)
+            ->groupBy(DB::raw('DATE(s.date_sold)'))
+            ->get([
+                DB::raw('DATE(s.date_sold) as d'),
+                DB::raw("SUM(CASE WHEN $cash THEN s.quantity * s.selling_price ELSE 0 END) as cash"),
+                DB::raw("SUM(CASE WHEN $cash THEN 0 ELSE s.quantity * s.selling_price END) as invoiced"),
+                DB::raw('SUM(s.quantity * p.purchasing_price) as cost'),
+            ])
+            ->keyBy('d');
+
+        return collect(CarbonPeriod::create($from, $to))->map(function ($date) use ($rows) {
+            $r = $rows->get($date->toDateString());
+            $cash = round((float) ($r->cash ?? 0), 2);
+            $invoiced = round((float) ($r->invoiced ?? 0), 2);
+
+            return ['date' => $date->toDateString(), 'cash' => $cash, 'invoiced' => $invoiced, 'total' => $cash + $invoiced, 'cost' => round((float) ($r->cost ?? 0), 2)];
+        })->reverse()->values();
+    }
+
+    /** Owner reports: every expense in the period, oldest first, with its type. */
+    public function expenseRows(Carbon $from, Carbon $to)
+    {
+        return $this->expensesQuery($from, $to)
+            ->leftJoin($this->expenseTypesTable.' as t', 't.id', '=', 'e.expense_type_id')
+            ->orderBy('e.expense_date')->orderBy('e.id')
+            ->get(['e.expense_date', 'e.amount', 'e.description', 'e.store_id', DB::raw("COALESCE(t.name, '-') as type")]);
     }
 
     /** Look at several stores together (owner view); empty list = none. */

@@ -88,6 +88,7 @@ Route::prefix('app/v1')->group(function () {
             Route::get('debts/{module}/{id}', 'debtor')->whereNumber('id');
             Route::get('profit', 'profit');
             Route::get('top-products', 'topProducts');
+            Route::get('reports', 'reports');
         });
     });
 });
