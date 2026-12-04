@@ -94,6 +94,7 @@ Route::prefix('app/v1')->group(function () {
             Route::get('stores/{id}', 'store')->whereNumber('id');
             Route::post('stores/{id}/reopen', 'reopenDay')->whereNumber('id');
             Route::get('slips/{id}', 'slip')->whereNumber('id');
+            Route::get('deposits/{id}', 'deposit')->whereNumber('id');
             Route::get('debts', 'debts');
             Route::get('debts/{module}/{id}', 'debtor')->whereNumber('id');
             Route::get('profit', 'profit');

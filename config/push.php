@@ -8,6 +8,10 @@
 return [
     'credentials' => env('FCM_CREDENTIALS'),
 
+    // Site address for links the phone opens itself (slip photo in a push).
+    // Empty = APP_URL. Must be the real https site, e.g. https://oppah01.co.tz
+    'public_url' => env('PUSH_PUBLIC_URL'),
+
     // An expense at or above this (TSh) is sent to the owner.
     'big_expense' => (float) env('PUSH_BIG_EXPENSE', 100000),
 

@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Color;
 
@@ -26,6 +28,10 @@ class Push {
   /// A message in the tray was tapped: the home screen opens Arifa (after
   /// the PIN, if the app was locked).
   static bool pendingOpen = false;
+
+  /// The tapped message's data (type, deposit_id, ...): the home screen opens
+  /// the matching screen (a deposit opens its slip), else Arifa.
+  static Map<String, dynamic> pendingData = {};
   static VoidCallback? onOpen;
 
   /// Android channel for every message. High importance = it pops over the
@@ -52,15 +58,16 @@ class Push {
     FirebaseMessaging.onMessage.listen((m) {
       unread.value = unread.value + 1;
       final n = m.notification;
-      if (n != null && Platform.isAndroid) _showLocal(n.title ?? '', n.body ?? '');
+      if (n != null && Platform.isAndroid) _showLocal(n.title ?? '', n.body ?? '', m.data, n.android?.imageUrl);
     });
-    FirebaseMessaging.onMessageOpenedApp.listen((_) {
-      pendingOpen = true;
-      onOpen?.call();
-    });
+    FirebaseMessaging.onMessageOpenedApp.listen((m) => _opened(m.data));
     try {
       // The app was started by tapping a message.
-      if (await FirebaseMessaging.instance.getInitialMessage() != null) pendingOpen = true;
+      final first = await FirebaseMessaging.instance.getInitialMessage();
+      if (first != null) {
+        pendingOpen = true;
+        pendingData = Map<String, dynamic>.from(first.data);
+      }
     } catch (_) {}
   }
 
@@ -76,9 +83,12 @@ class Push {
             requestSoundPermission: false,
           ),
         ),
-        onDidReceiveNotificationResponse: (_) {
-          pendingOpen = true;
-          onOpen?.call();
+        onDidReceiveNotificationResponse: (r) {
+          Map<String, dynamic> data = {};
+          try {
+            data = Map<String, dynamic>.from(jsonDecode(r.payload ?? '{}'));
+          } catch (_) {}
+          _opened(data);
         },
       );
       await _local
@@ -96,8 +106,22 @@ class Push {
     }
   }
 
-  static Future<void> _showLocal(String title, String body) async {
+  static void _opened(Map<String, dynamic> data) {
+    pendingOpen = true;
+    pendingData = Map<String, dynamic>.from(data);
+    onOpen?.call();
+  }
+
+  static Future<void> _showLocal(String title, String body, Map<String, dynamic> data, String? imageUrl) async {
     try {
+      // A picture in the message (the bank slip): download it to show it.
+      AndroidBitmap<Object>? picture;
+      if (imageUrl != null && imageUrl.isNotEmpty) {
+        try {
+          final res = await http.get(Uri.parse(imageUrl)).timeout(const Duration(seconds: 8));
+          if (res.statusCode == 200) picture = ByteArrayAndroidBitmap(res.bodyBytes);
+        } catch (_) {}
+      }
       await _local.show(
         id: _localId++,
         title: title,
@@ -110,9 +134,13 @@ class Push {
             importance: Importance.high,
             priority: Priority.high,
             color: const Color(0xFF1E7A4C),
-            styleInformation: BigTextStyleInformation(body),
+            largeIcon: picture,
+            styleInformation: picture != null
+                ? BigPictureStyleInformation(picture, summaryText: body, hideExpandedLargeIcon: true)
+                : BigTextStyleInformation(body),
           ),
         ),
+        payload: jsonEncode(data),
       );
     } catch (e) {
       debugPrint('Show notification failed: $e');

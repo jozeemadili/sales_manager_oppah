@@ -40,6 +40,9 @@ class Notifier
     public function send($users, $type, $title, $body, array $data = [], $dedupeKey = null)
     {
         $users = $users instanceof User ? collect([$users]) : collect($users);
+        // A picture for the push message only; links expire, so not saved.
+        $image = $data['image'] ?? null;
+        unset($data['image']);
         $dedupeKey = $dedupeKey ?? $type.':'.uniqid('', true);
         $data = ['type' => $type] + $data;
         $sent = 0;
@@ -53,7 +56,7 @@ class Notifier
                 continue;
             }
             $sent++;
-            if ($this->push($user->id, $note)) {
+            if ($this->push($user->id, $note, $image)) {
                 $note->pushed = true;
                 $note->save();
             }
@@ -62,7 +65,7 @@ class Notifier
         return $sent;
     }
 
-    protected function push($userId, AppNotification $note)
+    protected function push($userId, AppNotification $note, $image = null)
     {
         if (!$this->fcm->enabled()) {
             return false;
@@ -74,7 +77,8 @@ class Notifier
                 $device->fcm_token,
                 self::pick($note->title, $sw),
                 self::pick($note->body, $sw),
-                ($note->data ?? []) + ['id' => $note->id]
+                ($note->data ?? []) + ['id' => $note->id],
+                $image
             );
             if ($result === Fcm::GONE) {
                 $device->delete();
@@ -94,6 +98,17 @@ class Notifier
         }
 
         return trim($swahili ? $parts[1] : $parts[0]);
+    }
+
+    /**
+     * Full https link for a path, for things the phone downloads (push
+     * pictures). Uses push.public_url (else APP_URL); FCM needs https.
+     */
+    public static function publicUrl($path)
+    {
+        $root = rtrim((string) (config('push.public_url') ?: config('app.url')), '/');
+
+        return preg_replace('#^http://(?!localhost|127\.0\.0\.1)#', 'https://', $root).'/'.ltrim($path, '/');
     }
 
     public static function money($amount)

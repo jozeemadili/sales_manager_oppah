@@ -4,6 +4,8 @@ namespace App\Http\Controllers\API\App;
 
 use App\Http\Controllers\Controller;
 use App\Models\BankDepositFile;
+use App\Models\BankDeposist;
+use App\Models\Store;
 use App\Services\HardwareProfit;
 use App\Services\OwnerDebts;
 use App\Http\Controllers\OwnerReportExportController;
@@ -68,15 +70,50 @@ class AdminController extends Controller
         return (new OwnerOverview())->reopenDay($id);
     }
 
-    /** A bank slip photo or PDF of a deposit at a store the admin can see. */
+    /** A bank slip photo or PDF of a deposit the admin can see. */
     public function slip($id)
     {
         $file = BankDepositFile::with('bank_deposist')->findOrFail($id);
-        $storeId = optional($file->bank_deposist)->store_id;
-        abort_unless($storeId && (new OwnerOverview())->stores()->contains('id', $storeId), 404);
+        abort_unless($file->bank_deposist && $this->canSeeDeposit($file->bank_deposist), 404);
         abort_unless(Storage::disk('public')->exists($file->file_path), 404, 'Slip file missing. / Picha ya risiti haipo.');
 
         return Storage::disk('public')->response($file->file_path);
+    }
+
+    /** One bank deposit with its slips (opened from the deposit notification). */
+    public function deposit($id)
+    {
+        $d = BankDeposist::with(['files', 'user'])->findOrFail($id);
+        abort_unless($this->canSeeDeposit($d), 404);
+        $mbao = $d->isMbao();
+
+        return [
+            'id' => $d->id,
+            'amount' => (float) $d->deposited_amount,
+            'bank' => strtoupper((string) $d->bank_name),
+            'account' => $d->account_number,
+            'module' => $mbao ? 'mbao' : 'trucks',
+            'store' => $mbao ? optional(Store::find($d->store_id))->name : null,
+            'store_id' => $d->store_id,
+            'by' => trim(optional($d->user)->first_name.' '.optional($d->user)->last_name),
+            'date' => optional($d->deposited_date)->format('d/m/Y H:i'),
+            'recorded' => $d->created_at ? Carbon::parse($d->created_at)->format('d/m/Y H:i') : null,
+            'balance_date' => optional($d->balance_date)->format('d/m/Y'),
+            'status' => $d->status,
+            'slips' => $d->files->map(fn (BankDepositFile $f) => ['id' => $f->id, 'image' => $f->isImage()])->values()->all(),
+            'portal_url' => $mbao ? null : route('bank-deposit'),
+        ];
+    }
+
+    // Mbao deposits: a store this admin sees. Trucks deposits have no store:
+    // every admin sees them (same as the portal's Bank Deposit page).
+    protected function canSeeDeposit(BankDeposist $d)
+    {
+        if (!$d->store_id) {
+            return !$d->isMbao();
+        }
+
+        return (new OwnerOverview())->stores()->contains('id', $d->store_id);
     }
 
     /** Madeni: who owes what, oldest first. module=all|mbao|hardware, store, q. */

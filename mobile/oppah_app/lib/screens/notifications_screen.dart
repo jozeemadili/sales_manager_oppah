@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../admin/approvals_screen.dart';
+import '../admin/deposit_screen.dart';
 import '../admin/stores_screen.dart';
 import '../api.dart';
 import '../i18n.dart';
@@ -98,7 +99,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     Widget? screen;
     if (Session.homeKind == 'admin') {
       if (type == 'approval') screen = const ApprovalsScreen();
-      if (type == 'day_closed' || type == 'not_closed' || type == 'deposit') screen = const StoresScreen();
+      final depositId = int.tryParse('${(n['data'] is Map ? n['data']['deposit_id'] : null) ?? ''}');
+      if (type == 'deposit' && depositId != null) {
+        screen = DepositScreen(depositId: depositId);
+      } else if (type == 'day_closed' || type == 'not_closed' || type == 'deposit') {
+        screen = const StoresScreen();
+      }
     }
     if (screen != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen!));
   }

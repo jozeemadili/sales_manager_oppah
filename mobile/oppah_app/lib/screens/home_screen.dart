@@ -19,6 +19,7 @@ import '../push.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../tiles.dart';
+import '../admin/deposit_screen.dart';
 import '../widgets/common.dart';
 import 'coming_soon_screen.dart';
 import 'notifications_screen.dart';
@@ -58,6 +59,14 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openFromPush() {
     if (!Push.pendingOpen || !mounted || AutoLock.locked) return;
     Push.pendingOpen = false;
+    final data = Push.pendingData;
+    Push.pendingData = {};
+    final depositId = int.tryParse('${data['deposit_id'] ?? ''}');
+    if (data['type'] == 'deposit' && depositId != null && Session.homeKind == 'admin') {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => DepositScreen(depositId: depositId)));
+      _loadUnread();
+      return;
+    }
     _openNotifications();
   }
 

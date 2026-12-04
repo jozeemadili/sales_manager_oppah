@@ -17,6 +17,7 @@ use App\Services\OwnerOverview;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
 
 /**
  * Looks at what happened in the last few minutes and tells the owners
@@ -103,17 +104,25 @@ class OwnerWatch
 
     protected function deposits()
     {
-        $rows = BankDeposist::where('created_at', '>=', $this->since)->get();
+        $rows = BankDeposist::with('files')->where('created_at', '>=', $this->since)->get();
         foreach ($rows as $d) {
             $amount = Notifier::money($d->deposited_amount);
             $by = $this->userName($d->deposited_by);
             $mbao = $d->source === BankDeposist::SOURCE_MBAO;
             $where = $mbao ? ($d->store_id ? [$this->storeName($d->store_id)] : ['Mbao']) : ['Trucks', 'Magari'];
             $bank = strtoupper((string) $d->bank_name);
+            $n = $d->files->count();
+            $slipsEn = $n ? "$n slip".($n > 1 ? 's' : '') : 'NO slip';
+            $slipsSw = $n ? "risiti $n" : 'HAKUNA risiti';
+            // The slip photo shows inside the push message (signed link; the
+            // phone downloads it, possibly hours later if it was offline).
+            $photo = $d->files->first(fn ($f) => $f->isImage());
+            $image = $photo ? Notifier::publicUrl(URL::temporarySignedRoute('deposit-slip-push', now()->addDay(), ['id' => $photo->id], false)) : null;
+
             $this->tell($d->store_id ? $this->companyOf($d->store_id) : null, 'deposit',
                 "Bank deposit $amount / Amana ya benki $amount",
-                $this->both("{$where[0]}: $bank by $by", ($where[1] ?? $where[0]).": $bank na $by"),
-                ['deposit_id' => $d->id, 'store_id' => $d->store_id], "deposit:{$d->id}");
+                $this->both("{$where[0]}: $bank by $by, $slipsEn", ($where[1] ?? $where[0]).": $bank na $by, $slipsSw"),
+                array_filter(['deposit_id' => $d->id, 'store_id' => $d->store_id, 'image' => $image]), "deposit:{$d->id}");
         }
     }
 

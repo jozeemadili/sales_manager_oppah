@@ -72,6 +72,8 @@ Route::get('/{id}',[InvoiceController::class, 'download'])->name('free-quotation
 Route::get('/l/{id}',[LogisticsController::class, 'download'])->name('free-ledger-download');
 // Customer statement opened from the QR code on a printed payment reminder (signed, no login)
 Route::get('/s/{id}', [CustomerStatementController::class, 'publicPdf'])->middleware('signed')->name('customer-statement-public');
+// Bank slip photo inside a push notification (signed link; the phone downloads it to show the picture)
+Route::get('/ds/{id}', [\App\Http\Controllers\Stock\BankDepositSlipController::class, 'pushImage'])->middleware('signed:relative')->whereNumber('id')->name('deposit-slip-push');
 // Owner report (Ripoti) as Excel/PDF, opened from the staff app (signed, short-lived, no login)
 Route::get('/r/{type}', [\App\Http\Controllers\OwnerReportExportController::class, 'show'])->middleware('signed')->where('type', 'sales|invoices|expenses|stock')->name('owner-report-export');
 

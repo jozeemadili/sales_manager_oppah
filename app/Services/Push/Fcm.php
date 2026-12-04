@@ -39,8 +39,12 @@ class Fcm
         return (bool) $this->account;
     }
 
-    /** @param array $data string values only (FCM rule) */
-    public function send($token, $title, $body, array $data = [])
+    /**
+     * @param array $data string values only (FCM rule)
+     * @param string|null $image public https link to a picture shown in the
+     *                           message (the phone downloads it)
+     */
+    public function send($token, $title, $body, array $data = [], $image = null)
     {
         if (!$this->enabled()) {
             return self::FAILED;
@@ -52,7 +56,7 @@ class Fcm
                 ->post("https://fcm.googleapis.com/v1/projects/{$this->account['project_id']}/messages:send", [
                     'message' => [
                         'token' => $token,
-                        'notification' => ['title' => $title, 'body' => $body],
+                        'notification' => array_filter(['title' => $title, 'body' => $body, 'image' => $image]),
                         'data' => array_map('strval', $data),
                         // "Oppah alerts" is a high-importance channel made by the
                         // app, so the message pops over the screen (like WhatsApp).
