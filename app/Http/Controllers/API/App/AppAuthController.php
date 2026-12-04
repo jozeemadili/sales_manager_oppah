@@ -57,7 +57,10 @@ class AppAuthController extends Controller
 
     public function logout(Request $request)
     {
-        $request->user()->currentAccessToken()->delete();
+        $token = $request->user()->currentAccessToken();
+        // This phone stops getting push messages for this user.
+        \App\Models\AppDevice::where('token_id', $token->id)->delete();
+        $token->delete();
 
         return response()->json(['ok' => true]);
     }

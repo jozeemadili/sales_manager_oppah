@@ -24,7 +24,8 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        // $schedule->command('inspire')->hourly();
+        // Oppah app notifications (cPanel cron: * * * * * php artisan schedule:run)
+        $schedule->command('oppah:notify')->everyMinute()->withoutOverlapping(10);
     }
 
     /**

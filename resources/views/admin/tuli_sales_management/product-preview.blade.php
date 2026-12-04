@@ -153,14 +153,19 @@
 <div class="ribbon-wrapper card">
     <div class="card-body">
                     <div class="ribbon ribbon-clip ribbon-primary">Action</div>
+                    @if(Auth::user()->hasFullAccess())
                     <div class="row">
                     <div class="col-lg-6">
                      <a href='{!! Route('edited-product-adminidtration', ['id' => $Products->id, 'status' => 'Approve']) !!}' class='btn btn-outline-primary w-100'>Approve </a>
                     </div>
                     <div class="col-lg-6">
-                    <a href='{!! Route('edited-product-adminidtration', ['id' => $Products->id, 'status' => 'Reject']) !!}' class='btn btn-outline-danger w-100'>Reject </a>
+                    <a href='{!! Route('edited-product-adminidtration', ['id' => $Products->id, 'status' => 'Reject']) !!}' class='btn btn-outline-danger w-100'
+                       onclick="return confirm('Reject this edit? The old name, prices and quantity will be put back. / Kataa? Taarifa za awali zitarudishwa.')">Reject </a>
                     </div>
                     </div>
+                    @else
+                    <p class="text-muted mb-0">Only an admin can approve or reject. / Admin pekee ndiye anaweza kuidhinisha au kukataa.</p>
+                    @endif
                 </div>
 </div>
                         </div>
@@ -275,12 +280,19 @@
 <div class="ribbon-wrapper card">
     <div class="card-body">
                     <div class="ribbon ribbon-clip ribbon-secondary">Action</div>
+                    @if(Auth::user()->hasFullAccess())
                     <div class="row">
                     <div class="col-lg-6">
                      <a href='{!! Route('transfer-product-adminidtration', ['id' => $Products->id, 'status' => 'Approve']) !!}' class='btn btn-outline-primary w-100'>Approve Transfer </a>
                     </div>
-                    
+                    <div class="col-lg-6">
+                    <a href='{!! Route('transfer-product-adminidtration', ['id' => $Products->id, 'status' => 'Reject']) !!}' class='btn btn-outline-danger w-100'
+                       onclick="return confirm('Reject this transfer? The stock goes back to the store it came from. / Kataa uhamisho? Mzigo utarudi stoo ulikotoka.')">Reject Transfer </a>
                     </div>
+                    </div>
+                    @else
+                    <p class="text-muted mb-0">Only an admin can approve or reject. / Admin pekee ndiye anaweza kuidhinisha au kukataa.</p>
+                    @endif
                 </div>
 </div>
                             <!-- end trnasfer details -->

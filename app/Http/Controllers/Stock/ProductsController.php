@@ -173,6 +173,9 @@ class ProductsController extends Controller
     }
     public function updateProductEditedStatus(Request $request)
     {
+        if ($denied = $this->onlyAdmins()) {
+            return $denied;
+        }
         if($request->status=="Approve")
         {
             $product_edit = Product::find($request->id);
@@ -187,6 +190,17 @@ class ProductsController extends Controller
             return $this->rejectWithUndo(fn ($approvals) => $approvals->rejectEdit($request->id));
         }
         
+    }
+
+    // Approving or rejecting changes stock, so only Admin / Super Admin
+    // (the same people who see Idhinisha in the owner app).
+    private function onlyAdmins()
+    {
+        if (Auth::user() && Auth::user()->hasFullAccess()) {
+            return null;
+        }
+
+        return redirect()->back()->withErrors(['Only an admin can approve or reject. / Admin pekee ndiye anaweza kuidhinisha au kukataa.']);
     }
 
     private function rejectWithUndo(callable $reject)
@@ -326,6 +340,9 @@ class ProductsController extends Controller
 
     public function updateProductTransferStatus(Request $request)
     {
+        if ($denied = $this->onlyAdmins()) {
+            return $denied;
+        }
         if($request->status=="Approve")
         {
             $product_edit = Product::find($request->id);

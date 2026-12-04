@@ -31,6 +31,16 @@ Route::prefix('app/v1')->group(function () {
         Route::get('me', [AppAuthController::class, 'me']);
         Route::post('logout', [AppAuthController::class, 'logout']);
 
+        // Arifa (notifications) for every role
+        Route::controller(\App\Http\Controllers\API\App\NotificationsController::class)->group(function () {
+            Route::post('devices', 'register');
+            Route::post('devices/remove', 'unregister');
+            Route::get('notifications', 'index');
+            Route::get('notifications/unread', 'unreadCount');
+            Route::post('notifications/read', 'read');
+            Route::post('notifications/test', 'test')->middleware('throttle:5,1');
+        });
+
         // Phase 2: Mbao cashier
         Route::prefix('mbao')->controller(\App\Http\Controllers\API\App\MbaoController::class)->group(function () {
             Route::get('products', 'products');

@@ -133,6 +133,26 @@ point, filter by truck). Profit uses the portal formula (trip fees − route
 plans − trip expenses); locations are the portal Trips Map data
 (`trip_locations`).
 
+## Arifa / notifications (every role)
+
+The bell on the home screen opens **Arifa**: every notification the user got,
+newest first, with a red count of unread ones. The bell-plus button sends a
+test message. Owners (admins) get:
+
+| Event | When |
+|---|---|
+| Day closed | a store did End Day (sales, cash still to bank) |
+| Day not closed | a store sold today and has no End Day by `PUSH_NOT_CLOSED_AT` (20:00) |
+| Bank deposit | any new deposit (Mbao or trucks) |
+| Big expense | an expense of `PUSH_BIG_EXPENSE` (TSh 100,000) or more, any module |
+| Waiting for approval | a product edit or stock transfer in the portal |
+| Daily summary | after `PUSH_SUMMARY_AT` (21:00): sales, expenses, net, alerts |
+
+Server: `php artisan oppah:notify` (run every minute by the scheduler) reads
+the tables, so it sees entries from the portal and the app. Each event has a
+dedupe key, so nothing is sent twice. The list works without Firebase; push to
+the phone starts once `FCM_CREDENTIALS` points at the service account file.
+
 ## Server side
 
 - `app/Http/Controllers/API/App/AppAuthController.php`: `login`, `me`, `logout`.

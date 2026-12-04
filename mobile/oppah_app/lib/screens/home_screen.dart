@@ -20,6 +20,7 @@ import '../theme.dart';
 import '../tiles.dart';
 import '../widgets/common.dart';
 import 'coming_soon_screen.dart';
+import 'notifications_screen.dart';
 import 'settings_screen.dart';
 import 'top_products_screen.dart';
 
@@ -36,6 +37,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _offline = false;
   bool _loading = false;
   Map<String, dynamic>? _owner; // admins: today across every business
+  int _unread = 0; // Arifa not read yet
 
   @override
   void initState() {
@@ -49,6 +51,7 @@ class _HomeScreenState extends State<HomeScreen> {
       await Session.refresh();
       if (mounted) setState(() => _offline = false);
       if (Session.homeKind == 'admin') _loadOwner();
+      _loadUnread();
     } on ApiException catch (e) {
       if (e.unauthorized || e.status == 403) {
         if (mounted) toast(context, e.message, error: true);
@@ -69,6 +72,18 @@ class _HomeScreenState extends State<HomeScreen> {
     } on ApiException catch (_) {
       // The tiles still work; the strip just stays hidden.
     }
+  }
+
+  Future<void> _loadUnread() async {
+    try {
+      final res = await Session.api.get('notifications/unread');
+      if (mounted) setState(() => _unread = (res['unread'] as num?)?.toInt() ?? 0);
+    } on ApiException catch (_) {}
+  }
+
+  Future<void> _openNotifications() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+    if (mounted) _loadUnread();
   }
 
   Future<void> _pickStore() async {
@@ -193,6 +208,16 @@ class _HomeScreenState extends State<HomeScreen> {
         ]),
         actions: [
           if (_loading) const Padding(padding: EdgeInsets.all(16), child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))),
+          IconButton(
+            iconSize: 28,
+            tooltip: tr('ntf_title'),
+            icon: Badge(
+              isLabelVisible: _unread > 0,
+              label: Text(_unread > 99 ? '99+' : '$_unread'),
+              child: Icon(_unread > 0 ? Icons.notifications : Icons.notifications_outlined),
+            ),
+            onPressed: _openNotifications,
+          ),
           IconButton(
             iconSize: 28,
             tooltip: tr('settings'),

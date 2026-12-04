@@ -488,4 +488,12 @@ const Map<String, Map<String, String>> _words = {
   'trk_going': {'sw': 'Kwenda', 'en': 'Going'},
   'trk_return': {'sw': 'Kurudi', 'en': 'Return'},
   'trk_none_yet': {'sw': 'Hakuna bado', 'en': 'None yet'},
+  // Arifa (notifications)
+  'ntf_title': {'sw': 'Arifa', 'en': 'Notifications'},
+  'ntf_none': {'sw': 'Hakuna arifa bado', 'en': 'No notifications yet'},
+  'ntf_none_hint': {'sw': 'Mambo muhimu yakitokea yataonekana hapa', 'en': 'Important things will show up here'},
+  'ntf_more': {'sw': 'Onyesha zaidi', 'en': 'Show more'},
+  'ntf_test': {'sw': 'Jaribu arifa', 'en': 'Test notification'},
+  'ntf_test_sent': {'sw': 'Jaribio limetumwa kwenye simu hii', 'en': 'Test sent to this phone'},
+  'ntf_test_inbox': {'sw': 'Jaribio limeongezwa hapa. Arifa za simu bado hazijawashwa', 'en': 'Test added here. Phone push is not switched on yet'},
 };
