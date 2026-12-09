@@ -12,7 +12,7 @@
 
     @slot('breadcrumb_action_buttons')
     <!-- <li><button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#searchModal">Search <i class="icofont icofont-search-alt-1"></i></button></li> -->
-      @if(Auth::user()->hasFullAccess())
+      @if(Auth::user()->canAddHardwareInventory())
         <li><button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#newModal">New <i class="icofont icofont-plus-circle"></i></button></li>
     @endif
 

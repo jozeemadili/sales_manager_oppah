@@ -54,6 +54,8 @@ class CategoriesController extends Controller
 
     public function registerInvetories(Request $request)
     {
+        abort_unless(Auth::user()->canAddHardwareInventory(), 403, 'Only admins and Hardware users can add an inventory.');
+
         $request->validate([
             'company_name'   => 'required|string|max:255',
             'description'    => 'required|string',

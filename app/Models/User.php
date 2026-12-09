@@ -147,6 +147,12 @@ class User extends Authenticatable
 		return in_array($this->role, [self::ROLE_ADMIN, self::ROLE_SUPER_ADMIN]);
 	}
 
+	// Who may open a new Hardware inventory (stock received from a supplier).
+	public function canAddHardwareInventory()
+	{
+		return $this->hasFullAccess() || $this->role === self::ROLE_HARDWARE;
+	}
+
 	public function assignableRoles()
 	{
 		if ($this->isSuperAdmin()) {
