@@ -59,14 +59,52 @@ class DailyExpense extends Model
 		return $query->where('status', 'Active');
 	}
 
-	// Admins can always change an entry; others only their own, on the day it was entered.
+	// Admins can always change an entry. Others: only their own, and (Mbao)
+	// only while that day is still open — once End Day closes the day for
+	// this store the entry is locked. Same window as recording (BACKDATE_DAYS).
 	public function canBeChangedBy(User $user)
 	{
 		if ($user->hasFullAccess()) {
 			return true;
 		}
+		if ($this->recorded_by !== $user->id) {
+			return false;
+		}
+		$date = Carbon::parse($this->expense_date)->startOfDay();
+		if ($date->lt(Carbon::today()->subDays(static::BACKDATE_DAYS))) {
+			return false;
+		}
 
-		return $this->recorded_by === $user->id
-			&& Carbon::parse($this->created_at)->isToday();
+		return !$this->dayClosed();
+	}
+
+	// End Day done for this entry's store and date (a reopened day is open again).
+	public function dayClosed()
+	{
+		$date = Carbon::parse($this->expense_date)->toDateString();
+		// Remembered for this request only (a list asks once per row).
+		$cache = request()->attributes;
+		$key = 'mbao_day_closed:'.$this->store_id.':'.$date;
+		if (!$cache->has($key)) {
+			$cache->set($key, DayClosure::where('store_id', $this->store_id)
+				->where('status', 'Closed')
+				->whereDate('business_date', $date)
+				->exists());
+		}
+
+		return $cache->get($key);
+	}
+
+	// Why a non-admin cannot change it (for the list).
+	public function lockReason(User $user)
+	{
+		if ($user->hasFullAccess() || $this->canBeChangedBy($user)) {
+			return null;
+		}
+		if ($this->recorded_by === $user->id && $this->dayClosed()) {
+			return 'day_closed';
+		}
+
+		return 'other';
 	}
 }

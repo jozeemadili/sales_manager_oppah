@@ -363,7 +363,7 @@ class MbaoController extends Controller
     {
         $this->ensureDayOpen();
         $expense = DailyExpense::active()->where('store_id', Store::currentId())->findOrFail($id);
-        abort_unless($expense->canBeChangedBy(Auth::user()), 403, 'You can only delete your own entries on the same day. / Unaweza kufuta zako tu, siku ileile.');
+        abort_unless($expense->canBeChangedBy(Auth::user()), 403, 'You can only delete your own entries, and only before End Day. / Unaweza kufuta zako tu, kabla ya kufunga siku.');
 
         $expense->update(['status' => 'Deleted']);
         $request->query->set('date', $expense->expense_date ? Carbon::parse($expense->expense_date)->toDateString() : null);

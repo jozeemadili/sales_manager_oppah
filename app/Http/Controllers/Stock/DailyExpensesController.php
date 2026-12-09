@@ -185,7 +185,7 @@ class DailyExpensesController extends Controller
             ->where('store_id', $this->mainStore()->id)
             ->findOrFail($id);
 
-        abort_unless($expense->canBeChangedBy(Auth::user()), 403, 'You can only change your own entries on the day you recorded them.');
+        abort_unless($expense->canBeChangedBy(Auth::user()), 403, 'You can only change your own entries, and only before End Day closes that day. / Unaweza kubadilisha zako tu, kabla siku haijafungwa.');
 
         return $expense;
     }

@@ -34,6 +34,8 @@ Daily Expenses ({{ $moduleLabel }})
     .day-card .bar span { display: block; height: 100%; background: #4c73aa; }
     .entries-table th { font-size: 12px; white-space: nowrap; }
     .entries-table th .sw { display: block; font-weight: 400; color: #8a94a0; font-size: 11px; text-transform: none; }
+    .locked { font-size: 12px; color: #8a8a8a; white-space: nowrap; }
+    .btn-xs { padding: 2px 8px; font-size: 12px; }
     .type-pill { background: #f1f4f8; border-radius: 30px; padding: 3px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
     .type-picker { position: relative; }
     .type-picker summary { list-style: none; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -250,6 +252,7 @@ Daily Expenses ({{ $moduleLabel }})
                               <th>Description <span class="sw">Maelezo</span></th>
                               <th class="text-end">Amount (TZS) <span class="sw">Kiasi</span></th>
                               <th>Recorded by <span class="sw">Aliyeandika</span></th>
+                              <th class="text-end">Action <span class="sw">Hatua</span></th>
                           </tr>
                       </thead>
                       <tbody>
@@ -260,6 +263,17 @@ Daily Expenses ({{ $moduleLabel }})
                               <td><small>{{ $expense->description && $expense->description !== 'na' ? $expense->description : '—' }}</small></td>
                               <td class="text-end fw-bold">{{ $m($expense->amount) }}</td>
                               <td><small>{{ optional($expense->user)->first_name }}</small></td>
+                              <td class="text-end text-nowrap">
+                                  @if($expense->canBeChangedBy(Auth::user()))
+                                      <button type="button" class="btn btn-xs btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editModal{{ $expense->id }}" title="Edit / Badilisha"><i class="icofont icofont-edit"></i></button>
+                                      <form method="post" action="{{ route($r['delete'], $expense->id) }}" class="d-inline" onsubmit="return confirm('Delete this expense of {{ $m($expense->amount) }}? / Futa matumizi haya?');">
+                                          @csrf
+                                          <button type="submit" class="btn btn-xs btn-outline-danger" title="Delete / Futa"><i class="icofont icofont-trash"></i></button>
+                                      </form>
+                                  @elseif($expense->lockReason(Auth::user()) === 'day_closed')
+                                      <span class="locked" title="End Day done: cannot change / Siku imefungwa: haibadiliki"><i class="icofont icofont-lock"></i> Day closed</span>
+                                  @endif
+                              </td>
                           </tr>
                           @endforeach
                       </tbody>
