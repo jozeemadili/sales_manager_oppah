@@ -184,15 +184,18 @@ class _NewInvoiceScreenState extends State<NewInvoiceScreen> {
 class InvoicesScreen extends StatefulWidget {
   final int? customerId;
   final String? customerName;
+  final String? customerPhone;
+  final double? customerOwing;
 
-  const InvoicesScreen({super.key, this.customerId, this.customerName});
+  const InvoicesScreen({super.key, this.customerId, this.customerName, this.customerPhone, this.customerOwing});
 
   @override
   State<InvoicesScreen> createState() => _InvoicesScreenState();
 }
 
 class _InvoicesScreenState extends State<InvoicesScreen> {
-  String _filter = 'unpaid';
+  // One customer: start with all their invoices (paid ones too).
+  late String _filter = widget.customerId != null ? 'all' : 'unpaid';
   final _search = TextEditingController();
   Timer? _debounce;
   Map<String, dynamic>? _data;
@@ -245,7 +248,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
               icon: const Icon(Icons.people_outline),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => CustomersScreen(
-                  onOpen: (ctx, c) => Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => InvoicesScreen(customerId: c['id'] as int, customerName: '${c['name']}'))),
+                  onOpen: openCustomerInvoices,
                 ),
               )),
             ),
@@ -291,7 +294,8 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             child: RefreshIndicator(
               onRefresh: _load,
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
-                if (_filter == 'unpaid')
+                if (widget.customerId != null) _customerCard(),
+                if (_filter == 'unpaid' && widget.customerId == null)
                   Card(
                     color: const Color(0xFFFBEAEA),
                     child: Padding(
@@ -306,6 +310,38 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           ),
         ),
       ]),
+    );
+  }
+
+  // Who this list is for and what they owe (from the customers list).
+  Widget _customerCard() {
+    final owing = widget.customerOwing ?? 0;
+    final name = widget.customerName ?? '';
+    return Card(
+      color: owing > 0 ? const Color(0xFFFBEAEA) : OppahTheme.greenSoft,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(children: [
+          CircleAvatar(
+            radius: 24,
+            backgroundColor: Colors.white,
+            child: Text(name.isEmpty ? '?' : name[0].toUpperCase(),
+                style: const TextStyle(fontSize: 20, color: OppahTheme.green, fontWeight: FontWeight.w800)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              if ((widget.customerPhone ?? '').isNotEmpty) Text('${widget.customerPhone}', style: const TextStyle(color: OppahTheme.muted)),
+            ]),
+          ),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(owing > 0 ? tr('owes') : tr('cust_no_debt'), style: const TextStyle(fontSize: 12, color: OppahTheme.muted)),
+            if (owing > 0)
+              Text('${tr('tsh')} ${money(owing)}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: OppahTheme.red)),
+          ]),
+        ]),
+      ),
     );
   }
 
@@ -338,6 +374,18 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       ),
     );
   }
+}
+
+/// From a customers list: open that customer's invoices.
+void openCustomerInvoices(BuildContext context, Map<String, dynamic> c) {
+  Navigator.of(context).push(MaterialPageRoute(
+    builder: (_) => InvoicesScreen(
+      customerId: c['id'] as int,
+      customerName: '${c['name']}',
+      customerPhone: c['phone'] == null ? null : '${c['phone']}',
+      customerOwing: (c['owing'] as num? ?? 0).toDouble(),
+    ),
+  ));
 }
 
 /// One invoice: items, payments, and the actions Confirm / Take payment /

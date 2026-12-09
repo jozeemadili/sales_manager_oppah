@@ -14,6 +14,7 @@ use App\Models\ProductsInventory;
 use App\Models\ProductTransferDetail;
 use App\Models\Store;
 use App\Services\OwnerApprovals;
+use App\Services\StockRequests;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -363,124 +364,75 @@ class ProductsController extends Controller
             $Branch = Product::where('company_id',Auth::user()->company_id)->orderBy('id','desc')->paginate(10);
            return view('admin.sales_management.operate-sale',['Branch' => $Branch,'Categories'=>$Categories,'stores'=>$stores]);
     }
+    // Move stock to another store: a request an admin approves (an admin's
+    // own is approved at once). Nothing moves until then.
     public function TransferProduct(Request $request)
-    {   
-    
-        
-            $product = Product::find($request->product_id);
+    {
+        $data = $request->validate([
+            'product_id' => ['required', 'integer'],
+            'new_store_id' => ['required', 'integer'],
+            'qty' => ['required', 'numeric', 'gt:0'],
+            'reason_for_transfer' => ['required', 'string', 'max:1000'],
+        ]);
+        $product = Product::where('company_id', Auth::user()->company_id)->findOrFail($data['product_id']);
 
-            if ($product) {
-            
-                $ProductTransferDetail = new ProductTransferDetail();
-                $ProductTransferDetail->product_id = $product->id;
-                $ProductTransferDetail->from_store = $product->store_id;
-                $ProductTransferDetail->to_store = $request->new_store_id;
-                $ProductTransferDetail->transfer_details = $request->reason_for_transfer;
-                $ProductTransferDetail->quantity_remained = $product->qty_remained;
-                $ProductTransferDetail->quantity_transfered = $request->qty;
-                $ProductTransferDetail->status = 'Approved';
-                $ProductTransferDetail->transfered_by = auth()->user()->id;
-                $ProductTransferDetail->date_transfared = Carbon::now();
-                $ProductTransferDetail->save();
+        return $this->stockRequest(function (StockRequests $requests) use ($product, $data) {
+            $row = $requests->requestTransfer($product, $data['new_store_id'], $data['qty'], $data['reason_for_transfer'], Auth::user());
 
-                //update quantity remained 
-                $product_edit = Product::find($request->product_id);
-                $product_edit->status = "edited_transfer"; 
-                $product_edit->qty_remained = $product_edit->qty_remained-$request->qty;
-                $product_edit->qty = $product_edit->qty-$request->qty;
-                $product_edit->save();
-
-                //Add new detail for new store
-                $newProductForNewstore = new Product();
-                $newProductForNewstore->product_name = $product->product_name;
-                $newProductForNewstore->qty = $request->qty;
-                $newProductForNewstore->category = $product->category;
-                $newProductForNewstore->store_id = $request->new_store_id;
-                $newProductForNewstore->barcode = $product->barcode;
-                $newProductForNewstore->purchasing_price = $product->purchasing_price;
-                $newProductForNewstore->selling_price = $product->selling_price;
-                $newProductForNewstore->description = $product->description;
-                $newProductForNewstore->company_id = $product->company_id;
-                $newProductForNewstore->expire_date = $product->expire_date;
-                $newProductForNewstore->created_by = auth()->user()->id;
-                $newProductForNewstore->reg_at = Carbon::now();
-                $newProductForNewstore->status = "edited_transfer";
-                $newProductForNewstore->qty_sold = 0;
-                $newProductForNewstore->invoiced_qty = 0;
-                $newProductForNewstore->qty_remained = $request->qty;
-                $newProductForNewstore->unit_of_measuer = $product->unit_of_measuer;
-                $newProductForNewstore->save();
-    
-
-
-                return redirect()->back()->with('success', 'Product Updated  successful.');
-            } 
-            else 
-            {
-                return redirect()->back()->with('success', 'Product Not  Found.');
-            }  
+            return $row->status === 'Approved'
+                ? 'Transfer done: '.e($product->product_name).'. / Uhamisho umefanyika.'
+                : 'Transfer request sent for '.e($product->product_name).'. An admin will approve it; nothing has moved yet. / Ombi la uhamisho limetumwa, linasubiri idhini.';
+        });
     }
+
+    // Edit a product (name, category, prices, unit, stock count): a request an
+    // admin approves (an admin's own is approved at once). The product stays
+    // on sale as it is until then.
     public function EditProduct(Request $request)
-    {   
-    
-    $product = Product::find($request->product_id);
+    {
+        // The Hardware page used to post here with a Hardware product id,
+        // which changed the Mbao product with the same number.
+        abort_unless($request->input('module') === 'mbao', 422, 'This form is for Mbao products only. / Fomu hii ni ya bidhaa za Mbao tu.');
 
-    if ($product) {
-       
-        $editedProduct = new EditedProduct();
-        $editedProduct->product_id = $product->id;
-        $editedProduct->product_name = $product->product_name;
-        $editedProduct->qty = $product->qty;
-        $editedProduct->category = $product->category;
-        $editedProduct->purchasing_price = $product->purchasing_price;
-        $editedProduct->selling_price = $product->selling_price;
-        $editedProduct->description = "na";
-        $editedProduct->unit_of_measuer = $product->unit_of_measuer;
-        $editedProduct->edited_by = auth()->user()->id; 
-        $editedProduct->reason_for_editing = $request->reason_for_editing;
-        $editedProduct->date_edited = Carbon::now();
-        $editedProduct->save();
+        $data = $request->validate([
+            'product_id' => ['required', 'integer'],
+            'product_name' => ['required', 'string', 'max:200'],
+            'category' => ['required', 'integer'],
+            'purchasing_price' => ['required', 'numeric', 'min:0'],
+            'selling_price' => ['required', 'numeric', 'min:0'],
+            'unit_of_measuer' => ['required', 'string', 'max:200'],
+            'stock' => ['required', 'numeric', 'min:0'],
+            'reason_for_editing' => ['required', 'string', 'max:1000'],
+        ]);
+        abort_unless(Category::where('company_id', Auth::user()->company_id)->where('status', 'Active')->whereKey($data['category'])->exists(), 422, 'Choose a category. / Chagua category.');
+        $product = Product::where('company_id', Auth::user()->company_id)->findOrFail($data['product_id']);
 
-        $product_edit = Product::find($request->product_id);
+        return $this->stockRequest(function (StockRequests $requests) use ($product, $data) {
+            $row = $requests->requestEdit($product, [
+                'product_name' => $data['product_name'],
+                'category' => $data['category'],
+                'purchasing_price' => $data['purchasing_price'],
+                'selling_price' => $data['selling_price'],
+                'unit' => $data['unit_of_measuer'],
+                'stock' => $data['stock'],
+                'reason' => $data['reason_for_editing'],
+            ], Auth::user());
 
-        if($request->qty < 0)
-        {
-            // For negative quantities, subtracting from qty
-            $qty_remained = $product_edit->qty_remained + intval($request->qty);
-            $qty_recorded = $product_edit->qty + intval($request->qty);
-            // dd("negative value");
-        }
-        elseif($request->qty > 0)
-        {
-            // For positive quantities, adding to qty
-            $qty_remained = $product_edit->qty_remained + $request->qty;
-            $qty_recorded = $product_edit->qty + $request->qty;
-            // dd("positive value");
-        }
-        else
-        {
-            // When qty is exactly 0, update to 0
-            $qty_remained = $product_edit->qty_remained;
-            $qty_recorded = $product_edit->qty;
-        }
-        
-
-        $product_edit->status = "edited"; 
-        $product_edit->product_name = $request->product_name;
-        $product_edit->qty = $qty_recorded;
-        $product_edit->unit_of_measuer = $request->unit_of_measuer;
-        $product_edit->category = $request->category;
-        $product_edit->purchasing_price = $request->purchasing_price;
-        $product_edit->selling_price = $request->selling_price;
-        $product_edit->qty_remained =  $qty_remained;
-        $product_edit->save();
-
-        return redirect()->back()->with('success', 'Product Updated  successful.');
-    } else {
-        return redirect()->back()->with('success', 'Product Not  Found.');
+            return $row->request_status === 'Approved'
+                ? 'Product updated: '.e($row->new_product_name).'. / Bidhaa imesasishwa.'
+                : 'Edit request sent for '.e($product->product_name).'. An admin will approve it; the product stays as it is until then. / Ombi limetumwa, linasubiri idhini.';
+        });
     }
-       
-          
+
+    private function stockRequest(callable $make)
+    {
+        try {
+            $message = $make(new StockRequests());
+        } catch (HttpException $e) {
+            return redirect()->back()->withInput()->withErrors([$e->getMessage()]);
+        }
+
+        return redirect()->back()->with('success', $message);
     }
 
     public function import(Request $request)

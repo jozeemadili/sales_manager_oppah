@@ -213,16 +213,14 @@ class AdminController extends Controller
     }
 
     /** Approve or reject (undo) one edit or transfer. The app asks first. */
-    public function decide($type, $id, $action)
+    public function decide(Request $request, $type, $id, $action)
     {
         $service = new OwnerApprovals();
-        $name = match ("$type.$action") {
-            'edit.approve' => $service->approveEdit((int) $id),
-            'edit.reject' => $service->rejectEdit((int) $id),
-            'transfer.approve' => $service->approveTransfer((int) $id),
-            'transfer.reject' => $service->rejectTransfer((int) $id),
-        };
-        $done = $action === 'approve' ? ['Approved', 'Imeidhinishwa'] : ['Rejected and undone', 'Imekataliwa na kurudishwa'];
+        $approve = $action === 'approve';
+        $name = $service->decide($type, (int) $id, $approve, $request->input('note'));
+        $done = $approve
+            ? ['Approved', 'Imeidhinishwa']
+            : (str_ends_with($type, '_old') ? ['Rejected and undone', 'Imekataliwa na kurudishwa'] : ['Rejected', 'Imekataliwa']);
 
         return ['message' => "{$done[0]}: $name / {$done[1]}: $name"] + $service->pending();
     }

@@ -23,6 +23,7 @@ const Map<String, TileInfo> tileInfo = {
   'sell': TileInfo(Icons.point_of_sale, _green, '/v1/quick-sale/mbao'),
   'invoice': TileInfo(Icons.receipt_long, _blue, '/v1/dashboard'),
   'payment': TileInfo(Icons.payments_outlined, _teal, '/v1/dashboard'),
+  'customers': TileInfo(Icons.people_alt_outlined, _purple, '/v1/customers/management'),
   'expense': TileInfo(Icons.account_balance_wallet_outlined, _orange, '/v1/expenses/daily'),
   'stock': TileInfo(Icons.inventory_2_outlined, _purple, '/v1/dashboard'),
   'end_day': TileInfo(Icons.nightlight_round, _red, '/v1/dashboard'),

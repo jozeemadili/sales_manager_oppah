@@ -104,7 +104,7 @@ Route::prefix('app/v1')->group(function () {
             Route::get('trucks/map', 'trucksMap');
             Route::get('trucks/trips/{id}', 'trip')->whereNumber('id');
             Route::get('approvals', 'approvals');
-            Route::post('approvals/{type}/{id}/{action}', 'decide')->whereIn('type', ['edit', 'transfer'])->whereIn('action', ['approve', 'reject'])->whereNumber('id');
+            Route::post('approvals/{type}/{id}/{action}', 'decide')->whereIn('type', ['edit', 'transfer', 'edit_old', 'transfer_old'])->whereIn('action', ['approve', 'reject'])->whereNumber('id');
         });
     });
 });

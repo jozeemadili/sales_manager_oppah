@@ -75,6 +75,8 @@
                         <li><a href="{{route('profit-report')}}" class="{{routeActive('profit-report')}}">  - Daily Profit</a></li>
                         <li><a href="{{route('top-products')}}" class="{{routeActive('top-products')}}">  - Top Products</a></li>
                         <li><a href="{{route('product-registration')}}" class="{{routeActive('product-registration')}}">  - Stock Management</a></li>
+                        @php $stockWaiting = \App\Services\StockRequests::pendingCount(Auth::user()); @endphp
+                        <li><a href="{{route('stock-requests')}}" class="{{routeActive('stock-requests')}}">  - Stock Requests @if($stockWaiting)<span class="badge rounded-pill bg-warning text-dark ms-1">{{ $stockWaiting }}</span>@endif</a></li>
                         <!-- <li><a href="{{route('operate-sale')}}" class="{{routeActive('operate-sale')}}">  - Operate Sale</a></li> -->
                         <li><a href="{{route('customers-management')}}" class="{{routeActive('customers-management')}}">  - Sales/Customers</a></li>
                         <li><a href="{{route('quick-sale-mbao')}}" class="{{routeActive('quick-sale-mbao')}}">  - Quick / Cash Sale</a></li>

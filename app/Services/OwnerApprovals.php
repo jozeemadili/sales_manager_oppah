@@ -11,7 +11,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Idhinisha (owner approvals): what in the portal waits for an admin before
+ * Idhinisha (owner approvals). New requests come from StockRequests (nothing
+ * changes until approved; types "edit" and "transfer"). What follows is the
+ * old way, still shown as "edit_old" / "transfer_old" until none are left:
+ *
+ * What in the portal waits for an admin before
  * it can be sold again. Both are Mbao products:
  *  - edits: a product changed in the portal (status "edited"); the change is
  *    already saved and the product is hidden from selling until approved.
@@ -42,7 +46,7 @@ class OwnerApprovals
             $before = $snapshots->get($p->id);
 
             return [
-                'type' => 'edit',
+                'type' => 'edit_old',
                 'id' => $p->id,
                 'product' => $p->product_name,
                 'unit' => $p->unit_of_measuer,
@@ -62,7 +66,7 @@ class OwnerApprovals
         $movers = $users($transfers->pluck('detail.transfered_by')->all());
 
         $transferItems = $transfers->map(fn ($t) => [
-            'type' => 'transfer',
+            'type' => 'transfer_old',
             'id' => $t['detail']->id,
             'product' => $t['source']->product_name ?? $t['dest']->product_name ?? '-',
             'unit' => $t['source']->unit_of_measuer ?? null,
@@ -75,8 +79,10 @@ class OwnerApprovals
             'can_undo' => $t['dest'] === null || $t['dest']->status === self::TRANSFER,
         ])->values();
 
-        $edits = $edits->all();
-        $transferItems = $transferItems->all();
+        // New requests (nothing changed yet) first, then any left by the old code.
+        $new = (new StockRequests())->pendingItems();
+        $edits = array_merge($new['edits'], $edits->all());
+        $transferItems = array_merge($new['transfers'], $transferItems->all());
 
         return [
             'counts' => ['edits' => count($edits), 'transfers' => count($transferItems), 'total' => count($edits) + count($transferItems)],
@@ -88,6 +94,19 @@ class OwnerApprovals
     public function count()
     {
         return $this->pending()['counts']['total'];
+    }
+
+    /** One decision from the app or the portal; returns the product name. */
+    public function decide($type, $id, $approve, $note = null)
+    {
+        $new = new StockRequests();
+
+        return match ($type) {
+            'edit' => $approve ? $new->approveEdit($id, $note) : $new->rejectEdit($id, $note),
+            'transfer' => $approve ? $new->approveTransfer($id, $note) : $new->rejectTransfer($id, $note),
+            'edit_old' => $approve ? $this->approveEdit($id) : $this->rejectEdit($id),
+            'transfer_old' => $approve ? $this->approveTransfer($id) : $this->rejectTransfer($id),
+        };
     }
 
     /* --------------------------------------------------------------- edits */
@@ -194,7 +213,7 @@ class OwnerApprovals
             return collect();
         }
 
-        $details = ProductTransferDetail::where('status', '!=', 'Rejected')
+        $details = ProductTransferDetail::whereNotIn('status', ['Rejected', ProductTransferDetail::PENDING])
             ->where(fn ($q) => $q->whereIn('product_id', $pending->keys())->orWhereIn('to_store', $storeIds))
             ->orderByDesc('id')
             ->limit(500)

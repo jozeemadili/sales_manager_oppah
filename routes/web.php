@@ -136,6 +136,9 @@ Route::group(['prefix' => 'v1/','middleware' => ['auth']], function()
 
     //branches managemnt 
     Route::get('categories/management', [CategoriesController::class, 'get'])->name('categories-management');
+    Route::get('stock/requests', [\App\Http\Controllers\Stock\StockRequestsController::class, 'index'])->name('stock-requests');
+    Route::post('stock/requests/{type}/{id}/{action}', [\App\Http\Controllers\Stock\StockRequestsController::class, 'decide'])
+        ->whereIn('type', ['edit', 'transfer'])->whereIn('action', ['approve', 'reject'])->whereNumber('id')->name('stock-requests-decide');
     Route::post('categories/{id}/status', [CategoriesController::class, 'updateStatus'])->whereNumber('id')->name('category-mbao-status');
     Route::get('categories/management/tuli', [TuliCategoriesController::class, 'get'])->name('categories-management-tuli');
     Route::post('add/categories/tuli', [TuliCategoriesController::class, 'register'])->name('add-categories-tuli');

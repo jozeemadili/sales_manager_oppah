@@ -168,26 +168,22 @@ class OwnerWatch
             [], $key);
     }
 
-    // Product edits and stock transfers from the portal, waiting for an admin.
+    // Stock edit and transfer requests waiting for an admin (StockRequests).
     protected function approvals()
     {
-        $edits = EditedProduct::where('date_edited', '>=', $this->since)->get();
+        $edits = EditedProduct::pending()->where('date_edited', '>=', $this->since)->get();
         foreach ($edits as $e) {
-            $p = Product::find($e->product_id);
-            if (!$p || $p->status !== 'edited') {
-                continue;
-            }
-            $store = $this->storeName($p->store_id);
-            $this->tell($this->companyOf($p->store_id), 'approval',
-                "Waiting for approval: {$p->product_name} / Inasubiri idhini: {$p->product_name}",
-                $this->both("$store: product changed by ".$this->userName($e->edited_by), "$store: bidhaa imebadilishwa na ".$this->userName($e->edited_by)),
-                ['kind' => 'edit', 'product_id' => $p->id], "approval_edit:{$e->id}");
+            $store = $this->storeName($e->store_id);
+            $by = $this->userName($e->edited_by);
+            $this->tell($this->companyOf($e->store_id), 'approval',
+                "Stock edit waiting: {$e->product_name} / Marekebisho yanasubiri: {$e->product_name}",
+                $this->both("$store: asked by $by", "$store: ameomba $by"),
+                ['kind' => 'edit', 'request_id' => $e->id], "approval_edit:{$e->id}");
         }
 
-        $moves = ProductTransferDetail::where('date_transfared', '>=', $this->since)->where('status', '!=', 'Rejected')->get();
+        $moves = ProductTransferDetail::pending()->where('date_transfared', '>=', $this->since)->get();
         foreach ($moves as $t) {
-            $p = Product::find($t->product_id);
-            $name = $p->product_name ?? '-';
+            $name = Product::whereKey($t->product_id)->value('product_name') ?? '-';
             $from = $this->storeName($t->from_store);
             $to = $this->storeName($t->to_store);
             $qty = rtrim(rtrim(number_format((float) $t->quantity_transfered, 2), '0'), '.');

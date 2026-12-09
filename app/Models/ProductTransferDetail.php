@@ -38,12 +38,15 @@ class ProductTransferDetail extends Model
 		'product_id' => 'int',
 		'from_store' => 'int',
 		'to_store' => 'int',
-		'quantity_transfered' => 'int',
-		'quantity_remained'=> 'int',
-		'transfered_by' => 'int'
+		'quantity_transfered' => 'float',
+		'quantity_remained'=> 'float',
+		'transfered_by' => 'int',
+		'dest_product_id' => 'int',
+		'decided_by' => 'int'
 	];
 
 	protected $dates = [
+		'decided_at',
 		'date_transfared'
 	];
 
@@ -56,8 +59,27 @@ class ProductTransferDetail extends Model
 		'quantity_remained',
 		'status',
 		'transfered_by',
-		'date_transfared'
+		'date_transfared',
+		'dest_product_id',
+		'decided_by',
+		'decided_at',
+		'decision_note',
 	];
+
+	// Transfer requests start Pending; the old code wrote 'Approved' at once.
+	const PENDING = 'Pending';
+	const APPROVED = 'Approved';
+	const REJECTED = 'Rejected';
+
+	public function scopePending($query)
+	{
+		return $query->where('status', self::PENDING);
+	}
+
+	public function decider()
+	{
+		return $this->belongsTo(User::class, 'decided_by');
+	}
 
 	public function user()
 	{

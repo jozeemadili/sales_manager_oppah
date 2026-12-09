@@ -171,6 +171,17 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
           const SizedBox(height: 8),
           Text('${tr('appr_qty')}: ${qtyText((t['qty'] as num?) ?? 0)} ${t['unit'] ?? ''}',
               style: const TextStyle(fontWeight: FontWeight.w800, color: OppahTheme.ink)),
+          // New requests: stock at the sending store now (sales may have happened since).
+          if (t['available'] != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              (t['available'] as num) < ((t['qty'] as num?) ?? 0)
+                  ? '${tr('appr_available')}: ${qtyText(t['available'] as num)} · ${tr('appr_not_enough')}'
+                  : '${tr('appr_available')}: ${qtyText(t['available'] as num)}',
+              style: TextStyle(
+                  fontSize: 13, color: (t['available'] as num) < ((t['qty'] as num?) ?? 0) ? OppahTheme.red : OppahTheme.muted),
+            ),
+          ],
         ],
       );
 

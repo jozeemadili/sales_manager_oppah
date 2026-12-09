@@ -156,6 +156,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     'approval': Icons.task_alt,
     'summary': Icons.insights,
     'test': Icons.notifications_active_outlined,
+    'request_decided': Icons.fact_check_outlined,
   };
 
   Widget _card(Map<String, dynamic> n) {

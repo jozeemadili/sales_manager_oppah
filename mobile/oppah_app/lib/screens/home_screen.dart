@@ -11,6 +11,7 @@ import '../i18n.dart';
 import '../hardware/profit_screen.dart';
 import '../mbao/end_day_screen.dart';
 import '../mbao/expenses_screen.dart';
+import '../mbao/customers_screen.dart';
 import '../mbao/invoice_screens.dart';
 import '../mbao/sell_screen.dart';
 import '../mbao/shared.dart';
@@ -184,6 +185,8 @@ class _HomeScreenState extends State<HomeScreen> {
           return const NewInvoiceScreen();
         case 'payment':
           return const InvoicesScreen();
+        case 'customers':
+          return const CustomersScreen(onOpen: openCustomerInvoices);
         case 'expense':
           return const ExpensesScreen();
         case 'stock':
@@ -201,6 +204,8 @@ class _HomeScreenState extends State<HomeScreen> {
           return const NewInvoiceScreen();
         case 'payment':
           return const InvoicesScreen();
+        case 'customers':
+          return const CustomersScreen(onOpen: openCustomerInvoices);
         case 'expense':
           return const ExpensesScreen();
         case 'stock':

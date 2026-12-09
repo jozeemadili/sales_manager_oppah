@@ -156,11 +156,13 @@ class InvoiceController extends Controller
         $editedProduct->edited_by = auth()->user()->id; 
         $editedProduct->reason_for_editing = $request->reason_for_retuning;
         $editedProduct->date_edited = Carbon::now();
+        // History only: items back from an invoice need no approval.
+        $editedProduct->request_status = EditedProduct::RETURNED;
+        $editedProduct->store_id = $InvoiceItem->Product->store_id;
         $editedProduct->save();
 
-        //update quantity remained 
+        // Back in stock and still on sale (it used to be hidden until an admin approved).
         $product_edit = Product::find($InvoiceItem->product_id);
-        $product_edit->status = "edited"; 
         $product_edit->qty_remained = $product_edit->qty_remained+$request->qty_to_return;
         $product_edit->save();
 

@@ -134,12 +134,15 @@ class _CustomersScreenState extends State<CustomersScreen> {
       ),
       title: Text('${c['name']}', style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700)),
       subtitle: c['phone'] == null ? null : Text('${c['phone']}'),
-      trailing: owing > 0
-          ? Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(tr('owes'), style: const TextStyle(fontSize: 12, color: OppahTheme.muted)),
-              Text(money(owing), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: OppahTheme.red)),
-            ])
-          : null,
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (owing > 0)
+          Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(tr('owes'), style: const TextStyle(fontSize: 12, color: OppahTheme.muted)),
+            Text(money(owing), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: OppahTheme.red)),
+          ]),
+        // Browsing (not picking): a tap opens their invoices.
+        if (!widget.picking) const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.chevron_right, color: OppahTheme.muted)),
+      ]),
     );
   }
 }

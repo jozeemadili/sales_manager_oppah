@@ -7,6 +7,7 @@
 @endpush
 
 @section('content')
+  @php $stockPending = \App\Services\StockRequests::pendingFor($Branch->pluck('id')); @endphp
   @component('components.breadcrumb')
     @slot('breadcrumb_title')
       <h3>{{ucfirst(str_replace('-',' ',Route::currentRouteName()))}}</h3>
@@ -109,8 +110,15 @@
                                     <td>
                                     @if($user->status == 'Active')
                                     <!-- <div class="pull-left"> <a href='{!! Route('branch-status-update', ['id' => $user->id, 'status' => 'Inactive']) !!}' class='btn btn-outline-danger btn-xs'>Deactivate <i class="icofont icofont-ui-delete"></i></a> -->
-                                    <a class='btn btn-outline-info btn-xs'  data-bs-toggle="modal"  data-bs-target="#editqtyModal{{$user->id}}">Edit Product</a>
-                                    <!-- <a class='btn btn-outline-info btn-xs'  data-bs-toggle="modal"  data-bs-target="#transferStore{{$user->id}}">Change Store</a> -->
+                                    @if(isset($stockPending['edits'][$user->id]))
+                                        <span class="badge bg-warning text-dark" title="Waiting for an admin / Inasubiri idhini">Edit waiting</span>
+                                    @else
+                                        <a class='btn btn-outline-info btn-xs'  data-bs-toggle="modal"  data-bs-target="#editqtyModal{{$user->id}}">Edit Product</a>
+                                    @endif
+                                    <a class='btn btn-outline-primary btn-xs'  data-bs-toggle="modal"  data-bs-target="#transferStore{{$user->id}}">Transfer</a>
+                                    @if(isset($stockPending['transfers'][$user->id]))
+                                        <br><span class="badge bg-warning text-dark mt-1" title="Waiting for an admin / Inasubiri idhini">Transfer waiting: {{ rtrim(rtrim(number_format($stockPending['transfers'][$user->id], 2), '0'), '.') }}</span>
+                                    @endif
                                 </div> 
 
                                     @else
@@ -299,88 +307,75 @@
                 <div class="table-responsive">
                 <form method="post" action="{{ Route('edit-item-product-details') }}">
                     @csrf
-                    <input type="hidden" name="product_id"value="{{$user->id}}">
+                    <input type="hidden" name="product_id" value="{{$user->id}}">
+                    <input type="hidden" name="module" value="mbao">
+                    @unless(Auth::user()->hasFullAccess())
+                    <div class="alert alert-warning py-2">This is a request: an admin must approve it. Until then the product stays as it is and on sale. <br><small>Hili ni ombi: admin ataidhinisha. Mpaka hapo bidhaa inabaki ilivyo.</small></div>
+                    @endunless
                     <div class="row">
-                    <div class="col-lg-4">
-
-                        <div class="form-group">
-                            <label class="col-form-label">Stock/Product</label>
-                            <input class="form-control" type="text" required name="product_name" placeholder="Commodity Name..." value="{{ $user->product_name }}">
+                        <div class="col-lg-4">
+                            <div class="form-group">
+                                <label class="col-form-label">Stock/Product</label>
+                                <input class="form-control" type="text" required name="product_name" value="{{ $user->product_name }}">
+                            </div>
                         </div>
-                    </div>
-
-                    <div class="col-lg-4">
-                        <div class="form-group">
-                            <label class="col-form-label">Quantity Recorded</label> 
-                            <input class="form-control" type="number" required name="qty" value="{{ $user->qty }}" >
-                            <i>Quantity Remained : <b>{{ $user->qty_remained }} {{ $user->unit_of_measuer }}</b></i>
-                        </div>
-                    </div>
-                    <div class="col-lg-4">
-                        <div class="form-group">
-                            <label class="col-form-label">Unit Of Measure</label>
-                            <input class="form-control" type="text" required name="unit_of_measuer" value="{{ $user->unit_of_measuer }}">
-                        </div>
-                    </div>
-                </div>
-
-                <div class="row">
-                    
-
-                    <div class="col-lg-4">
-                        <div class="form-group">
-                            <label class="col-form-label">Purchasing Price</label>
-                            <input class="form-control" type="text" required name="purchasing_price" placeholder="Purchasing Price..." value="{{ $user->purchasing_price }}">
-                        </div>
-                    </div>
-
-                    <div class="col-lg-4">
-                        <div class="form-group">
-                            <label class="col-form-label">Selling Price</label>
-                            <input class="form-control" type="text" required name="selling_price" placeholder="Selling Price..." value="{{ $user->selling_price }}">
-                        </div>
-                    </div>
-                    
-                    
-                </div>
-
-                <div class="row">
-                    <div class="col-lg-4">
-                        <div class="form-group">
-                            <label class="col-form-label">Reason For Edit</label>
-                            <textarea class="form-control" name="reason_for_editing" rows="3" placeholder="Briefly describe the product..." required></textarea>
-                        </div>
-                        
-                        
-                    </div>
-                    
-                    <div class="col-lg-4">
-                        <div class="form-group">
-                            <label class="col-form-label">Barcode</label>
-                            <input class="form-control" type="text" required readonly name="barcode" value="{{ $user->barcode }}">
-                        </div>
-                    </div>
-                    <div class="col-lg-4">
-                        <div class="form-group">
-                            <label class="col-form-label">Category </label> 
-                            <select class="form-control" required name="category">
-                           
-                            <option value="">--- Choose Category ---</option>  
-                                        @foreach ($Categories as $cat)
-                                    <option value='{{$cat->id}}'>{{strtoupper($cat->name)}} </option>
+                        <div class="col-lg-4">
+                            <div class="form-group">
+                                <label class="col-form-label">Category</label>
+                                <select class="form-control" required name="category">
+                                    @foreach ($Categories as $cat)
+                                        <option value="{{$cat->id}}" @selected($cat->id == $user->category)>{{strtoupper($cat->name)}}</option>
                                     @endforeach
-                            </select>
-                            <i>Previous was Category in This : <b>{{ $user->Category->name }} Category</b></i>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-lg-4">
+                            <div class="form-group">
+                                <label class="col-form-label">Unit Of Measure</label>
+                                <input class="form-control" type="text" required name="unit_of_measuer" value="{{ $user->unit_of_measuer }}">
+                            </div>
                         </div>
                     </div>
-                   
-                </div>
+                    <div class="row">
+                        <div class="col-lg-4">
+                            <div class="form-group">
+                                <label class="col-form-label">Purchasing Price</label>
+                                <input class="form-control" type="number" step="any" min="0" required name="purchasing_price" value="{{ $user->purchasing_price }}">
+                            </div>
+                        </div>
+                        <div class="col-lg-4">
+                            <div class="form-group">
+                                <label class="col-form-label">Selling Price</label>
+                                <input class="form-control" type="number" step="any" min="0" required name="selling_price" value="{{ $user->selling_price }}">
+                            </div>
+                        </div>
+                        <div class="col-lg-4">
+                            <div class="form-group">
+                                <label class="col-form-label">Stock in store now (count) <small class="text-muted">Idadi iliyopo stoo</small></label>
+                                <input class="form-control" type="number" step="any" min="0" required name="stock" value="{{ (float) $user->qty_remained }}">
+                                <i>System has: <b>{{ (float) $user->qty_remained }} {{ $user->unit_of_measuer }}</b>. Change it only if your count is different.</i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-lg-8">
+                            <div class="form-group">
+                                <label class="col-form-label">Reason For Edit <small class="text-muted">Sababu</small></label>
+                                <textarea class="form-control" name="reason_for_editing" rows="2" required placeholder="Why the change? / Kwa nini?"></textarea>
+                            </div>
+                        </div>
+                        <div class="col-lg-4">
+                            <div class="form-group">
+                                <label class="col-form-label">Barcode</label>
+                                <input class="form-control" type="text" readonly value="{{ $user->barcode }}">
+                            </div>
+                        </div>
+                    </div>
                     <div class="modal-footer">
-                <button class="btn btn-secondary" type="button" data-bs-dismiss="modal" >Close</button>
-                <button class="btn btn-primary" type="submit" >Confirm & Edit Quantity</button>
+                        <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Close</button>
+                        <button class="btn btn-primary" type="submit">{{ Auth::user()->hasFullAccess() ? 'Save changes' : 'Send request / Tuma ombi' }}</button>
+                    </div>
                 </form>
-            </div>
-                    
                 </div>
             </div>
         </div>
@@ -400,45 +395,42 @@
                 <div class="table-responsive">
                 <form method="post" action="{{ Route('transfer-item-product-details') }}">
                     @csrf
-                    <input type="hidden" name="product_id"value="{{$user->id}}">
-                    
-
-                <div class="row">
-                    
-                <div class="col-lg-6">
-                        <div class="form-group">
-                            <label class="col-form-label"> Choose New Store</label>
-                            <select class="form-control" required name="new_store_id">
-                            <option value="">--- Choose Store ---</option>  
-                                        @foreach ($stores as $st)
-                                    <option value='{{$st->id}}'>{{strtoupper($st->name)}} - {{strtoupper($st->physica_addres)}}</option>
+                    <input type="hidden" name="product_id" value="{{$user->id}}">
+                    @unless(Auth::user()->hasFullAccess())
+                    <div class="alert alert-warning py-2">This is a request: an admin must approve it. Nothing moves until then. <br><small>Hili ni ombi: mzigo hautahama mpaka admin aidhinishe.</small></div>
+                    @endunless
+                    <div class="row">
+                        <div class="col-lg-6">
+                            <div class="form-group">
+                                <label class="col-form-label">Send to store <small class="text-muted">Peleka stoo</small></label>
+                                <select class="form-control" required name="new_store_id">
+                                    <option value="">--- Choose Store ---</option>
+                                    @foreach ($stores as $st)
+                                        @if($st->id != $user->store_id)
+                                        <option value="{{$st->id}}">{{strtoupper($st->name)}} - {{strtoupper($st->physica_addres)}}</option>
+                                        @endif
                                     @endforeach
-                            </select>
-                            <i>Previous was  in This Store : <b>{{ $user->Store->name }} </b></i>
+                                </select>
+                                <i>From: <b>{{ optional($user->Store)->name }}</b></i>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-form-label">Quantity To Transfer <small class="text-muted">Idadi</small></label>
+                                <input class="form-control" type="number" step="any" required name="qty" min="0.01" max="{{ (float) $user->qty_remained }}">
+                                <i>In stock: <b>{{ (float) $user->qty_remained }} {{ $user->unit_of_measuer }}</b></i>
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label class="col-form-label">Quantity To Transfer</label> 
-                            <input class="form-control" type="number" required name="qty" min="1" max="{{ $user->qty_remained }}" >
-                            <i>Quantity Remained : <b>{{ $user->qty_remained }} {{ $user->unit_of_measuer }}</b></i>
-                        </div>
-                    </div>
-
-                    
-
-                    <div class="col-lg-6">
-                        <div class="form-group">
-                            <label class="col-form-label">Reason For Transfer</label>
-                            <textarea class="form-control" name="reason_for_transfer" rows="3" placeholder="Briefly describe the product..." required></textarea>
+                        <div class="col-lg-6">
+                            <div class="form-group">
+                                <label class="col-form-label">Reason For Transfer <small class="text-muted">Sababu</small></label>
+                                <textarea class="form-control" name="reason_for_transfer" rows="4" required placeholder="Why? / Kwa nini?"></textarea>
+                            </div>
                         </div>
                     </div>
-                   
-                </div>
                     <div class="modal-footer">
-                <button class="btn btn-secondary" type="button" data-bs-dismiss="modal" >Close</button>
-                <button class="btn btn-primary" type="submit" >Confirm &  Transfer</button>
+                        <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Close</button>
+                        <button class="btn btn-primary" type="submit">{{ Auth::user()->hasFullAccess() ? 'Transfer now' : 'Send request / Tuma ombi' }}</button>
+                    </div>
                 </form>
-            </div>
-                    
                 </div>
             </div>
         </div>

@@ -109,7 +109,8 @@
                                     <td>
                                     @if($user->status == 'Active')
                                     <!-- <div class="pull-left"> <a href='{!! Route('branch-status-update', ['id' => $user->id, 'status' => 'Inactive']) !!}' class='btn btn-outline-danger btn-xs'>Deactivate <i class="icofont icofont-ui-delete"></i></a> -->
-                                    <a class='btn btn-outline-info btn-xs'  data-bs-toggle="modal"  data-bs-target="#editqtyModal{{$user->id}}">Edit Product</a>
+                                    {{-- Edit Product hidden: its form posted to the Mbao edit, which changed
+                                         the Mbao product with the same number. Hardware needs its own edit. --}}
                                     <!-- <a class='btn btn-outline-info btn-xs'  data-bs-toggle="modal"  data-bs-target="#transferStore{{$user->id}}">Change Store</a> -->
                                 </div> 
 
