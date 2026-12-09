@@ -259,13 +259,17 @@ class PortalUsersController extends Controller
         $credentials = $request->validate(['email' => ['required', 'email'],'password' => ['required']]);
         if (!Auth::attempt($credentials))
         {
-            return redirect('/')->with('error', 'Invalid username or Password');
+            return redirect('/')->withInput($request->only('email'))->with('error', 'Invalid username or Password');
         }
         else
         {
             $user = User::where('email', $request['email'])->first();
                 if($user->status != 'Active')
                 {
+                    // Auth::attempt already signed them in: sign out again.
+                    Auth::logout();
+                    $request->session()->invalidate();
+                    $request->session()->regenerateToken();
                     return redirect('/')->with('error', 'Sorry ! You have been deactivated.');
                 }
                 else
