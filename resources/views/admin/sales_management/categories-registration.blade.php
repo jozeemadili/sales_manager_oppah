@@ -14,9 +14,14 @@
 
     @slot('breadcrumb_action_buttons')
     <!-- <li><button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#searchModal">Search <i class="icofont icofont-search-alt-1"></i></button></li> -->
-      @if(Auth::user()->hasFullAccess())
-        <li><button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#newModal">New <i class="icofont icofont-plus-circle"></i></button></li>
-    @endif
+      @if($archived)
+        <li><a class="btn btn-outline-primary" href="{{ route('categories-management') }}"><i class="icofont icofont-arrow-left"></i> Active categories ({{ $activeCount }})</a></li>
+      @else
+        <li><a class="btn btn-outline-secondary" href="{{ route('categories-management', ['archived' => 1]) }}"><i class="icofont icofont-archive"></i> Archive ({{ $archivedCount }})</a></li>
+        @if(Auth::user()->hasFullAccess())
+          <li><button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#newModal">New <i class="icofont icofont-plus-circle"></i></button></li>
+        @endif
+      @endif
 
     @endslot
     
@@ -54,8 +59,8 @@
 							<thead>
 								<tr>
 									<th scope="col">#</th>
-									<th scope="col">Branch Name</th>
-                                    <th scope="col">Branch ID</th>
+									<th scope="col">Category Name</th>
+                                    <th scope="col">Description</th>
                                 
                                     <th scope="col">Status</th>
                                     <th scope="col">Created By</th>
@@ -71,13 +76,24 @@
                                     <td>{{$user->status}}</td>
                                     <td>{{$user->user->first_name}}</td>
                                     <td>
-                                    <div class="pull-right"> <a href='{!! Route('category-preview', ['id' => $user->id]) !!}' class='btn btn-outline-info btn-xs'> view </a>
-                                    @if($user->status == 'Active')
-                                    <div class="pull-right"> <a href='{!! Route('branch-status-update', ['id' => $user->id, 'status' => 'Inactive']) !!}' class='btn btn-outline-danger btn-xs'>Deactivate <i class="icofont icofont-ui-delete"></i></a></div>  
-                                    @else
-                                    <div class="pull-right"> <a href='{!! Route('branch-status-update', ['id' => $user->id, 'status' => 'Active']) !!}' class='btn btn-outline-info btn-xs'>Activate <i class="icofont icofont-ui-delete"></i></a></div>  
-                                    @endif
-                                    
+                                    <div class="d-flex gap-1 justify-content-end">
+                                        <a href='{!! Route('category-preview', ['id' => $user->id]) !!}' class='btn btn-outline-info btn-xs'>view</a>
+                                        @if(Auth::user()->hasFullAccess())
+                                        <form method="post" action="{{ route('category-mbao-status', $user->id) }}" class="d-inline"
+                                              onsubmit="return confirm({{ json_encode($user->status == 'Active'
+                                                  ? 'Deactivate '.strtoupper($user->name).' and move it to the archive? It will no longer show when adding products. / Hamishia kwenye archive?'
+                                                  : 'Restore '.strtoupper($user->name).' to the active categories? / Rudisha kwenye orodha?') }});">
+                                            @csrf
+                                            @if($user->status == 'Active')
+                                                <input type="hidden" name="status" value="Inactive" />
+                                                <button type="submit" class="btn btn-outline-danger btn-xs">Deactivate &amp; archive <i class="icofont icofont-archive"></i></button>
+                                            @else
+                                                <input type="hidden" name="status" value="Active" />
+                                                <button type="submit" class="btn btn-outline-success btn-xs">Restore <i class="icofont icofont-refresh"></i></button>
+                                            @endif
+                                        </form>
+                                        @endif
+                                    </div>
 							</td>
                                    	</tr>
                                 @endforeach
@@ -89,7 +105,7 @@
                         @else 
                         <div class="alert alert-danger outline alert-dismissible fade show" role="alert">
                             <i class="icon-info-alt txt-danger"></i>
-								No Records Found yet
+								{{ $archived ? 'The archive is empty. / Hakuna category kwenye archive.' : 'No active categories. / Hakuna category.' }}
                             <button class="btn-close" type="button" data-bs-dismiss="alert" aria-label="Close" ></button>
                        	</div>
                         @endif

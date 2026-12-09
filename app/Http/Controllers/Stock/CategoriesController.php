@@ -14,10 +14,45 @@ use Illuminate\Support\Facades\DB;
 
 class CategoriesController extends Controller
 {
-    public function get()
+    // Active categories; ?archived=1 shows the deactivated ones (the archive).
+    public function get(Request $request)
     {
-            $Branch = Category::where('company_id',Auth::user()->company_id)->orderBy('id','desc')->paginate(10);
-           return view('admin.sales_management.categories-registration',['Branch' => $Branch]);
+        $archived = $request->boolean('archived');
+        $company = Category::where('company_id', Auth::user()->company_id);
+
+        $Branch = (clone $company)
+            ->where('status', $archived ? '!=' : '=', 'Active')
+            ->orderBy('name')
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('admin.sales_management.categories-registration', [
+            'Branch' => $Branch,
+            'archived' => $archived,
+            'activeCount' => (clone $company)->where('status', 'Active')->count(),
+            'archivedCount' => (clone $company)->where('status', '!=', 'Active')->count(),
+        ]);
+    }
+
+    // Deactivate (move to the archive) or restore a Mbao category. Admins only:
+    // categories are shared by every store. An archived category is hidden
+    // from the product forms; products already in it keep it.
+    public function updateStatus(Request $request, $id)
+    {
+        abort_unless(Auth::user()->hasFullAccess(), 403, 'Only admins can archive or restore a category.');
+        $data = $request->validate(['status' => ['required', 'in:Active,Inactive']]);
+
+        $category = Category::where('company_id', Auth::user()->company_id)->findOrFail($id);
+        $category->update(['status' => $data['status']]);
+
+        $name = '<b>'.e(strtoupper($category->name)).'</b>';
+        if ($data['status'] === 'Inactive') {
+            return redirect()->route('categories-management')
+                ->with('success', "Category $name moved to the archive. / Imehamishiwa kwenye kumbukumbu (archive).");
+        }
+
+        return redirect()->route('categories-management', ['archived' => 1])
+            ->with('success', "Category $name restored. / Imerudishwa kwenye orodha.");
     }
     public function getInventories(Request $request)
     {
