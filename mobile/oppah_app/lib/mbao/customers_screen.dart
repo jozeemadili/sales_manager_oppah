@@ -44,18 +44,23 @@ class _CustomersScreenState extends State<CustomersScreen> {
     super.dispose();
   }
 
+  // Each search gets a number; an older answer that arrives late (slow
+  // network, typing fast) is ignored so the list matches what is typed.
+  int _request = 0;
+
   Future<void> _load() async {
+    final mine = ++_request;
     setState(() {
       _loading = _customers.isEmpty;
       _error = null;
     });
     try {
       final res = await Session.api.get('$shopApi/customers', {'q': _search.text.trim()});
-      if (mounted) setState(() => _customers = List<Map<String, dynamic>>.from(res['customers'] ?? []));
+      if (mounted && mine == _request) setState(() => _customers = List<Map<String, dynamic>>.from(res['customers'] ?? []));
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted && mine == _request) setState(() => _error = e.message);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && mine == _request) setState(() => _loading = false);
     }
   }
 

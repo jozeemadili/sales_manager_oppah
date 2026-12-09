@@ -137,7 +137,7 @@ class HardwareController extends Controller
         $customers = CustomersTuli::where('company_id', Auth::user()->company_id)
             ->where('id', '!=', HardwareSales::WALK_IN_CUSTOMER)
             ->where('status', 'Active')
-            ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('name', 'like', "%$q%")->orWhere('phone', 'like', '%'.ltrim(preg_replace('/\D/', '', $q), '0').'%')))
+            ->when($q !== '', fn ($query) => $this->matchCustomer($query, $q))
             ->orderBy('name')
             ->limit(100)
             ->get();
@@ -151,6 +151,20 @@ class HardwareController extends Controller
             ->pluck('owing', 'customer_id');
 
         return ['customers' => $customers->map(fn ($c) => $this->customer($c, (float) ($owing[$c->id] ?? 0)))->all()];
+    }
+
+    // Name contains the text; phone too, but only when the text has digits
+    // (an empty phone pattern matched every customer, so search did nothing).
+    protected function matchCustomer($query, $q)
+    {
+        $digits = ltrim(preg_replace('/\D/', '', $q), '0');
+
+        return $query->where(function ($w) use ($q, $digits) {
+            $w->where('name', 'like', '%'.$q.'%');
+            if ($digits !== '') {
+                $w->orWhere('phone', 'like', '%'.$digits.'%');
+            }
+        });
     }
 
     public function addCustomer(Request $request)
