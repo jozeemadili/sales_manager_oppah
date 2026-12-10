@@ -27,6 +27,9 @@ class Session {
   static String get role => (user['role'] ?? '').toString();
   static String get homeKind => (profile?['home'] ?? 'none').toString();
   static List<String> get tiles => List<String>.from(profile?['tiles'] ?? const []);
+  /// Business modules switched on by the server (an older server sends none: all on).
+  static List<String> get modules => List<String>.from(profile?['modules'] ?? const ['mbao', 'hardware', 'trucks']);
+  static bool moduleOn(String m) => m == 'all' || modules.contains(m);
   static bool get canSwitchStore => profile?['can_switch_store'] == true;
   static Map<String, dynamic>? get store => profile?['store'] == null ? null : Map<String, dynamic>.from(profile!['store']);
   static List<Map<String, dynamic>> get stores =>

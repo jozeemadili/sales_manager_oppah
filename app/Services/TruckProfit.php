@@ -21,6 +21,11 @@ class TruckProfit
     /** One row per trip in the period, with its costs. */
     protected function trips(Carbon $from, Carbon $to)
     {
+        // Trucks (Magari) switched off: no trips, so totals leave them out.
+        if (!config('modules.trucks')) {
+            return collect();
+        }
+
         return DB::table('trucks_routes as r')
             ->leftJoin('our_trucks as t', 't.id', '=', 'r.truck_id')
             ->whereBetween('r.route_date', [$from->copy()->startOfDay(), $to->copy()->endOfDay()])

@@ -37,6 +37,11 @@ class AppAuthController extends Controller
             throw ValidationException::withMessages(['login' => 'Wrong phone/email or password. / Namba ya simu/barua pepe au nenosiri si sahihi.']);
         }
 
+        // Drivers only use the Trucks module; while it is off they cannot sign in.
+        if ($user->role === User::ROLE_DRIVER && !config('modules.trucks')) {
+            throw ValidationException::withMessages(['login' => 'The Trucks (Magari) module is turned off for now. / Moduli ya Magari imezimwa kwa sasa.']);
+        }
+
         if ($user->status !== 'Active') {
             throw ValidationException::withMessages(['login' => 'Your account is not active. Ask the admin. / Akaunti yako haijawashwa. Muulize msimamizi.']);
         }
@@ -116,6 +121,8 @@ class AppAuthController extends Controller
             ],
             'home' => $this->homeKind($user),
             'tiles' => $this->tiles($user),
+            // Modules switched on (config/modules.php); the app hides the others.
+            'modules' => array_values(array_filter(['mbao', 'hardware', config('modules.trucks') ? 'trucks' : null])),
             'can_switch_store' => $full,
             'store' => $store ? ['id' => $store->id, 'name' => $store->name] : null,
             'stores' => $stores->values(),
@@ -140,6 +147,14 @@ class AppAuthController extends Controller
 
     /** Home screen buttons per role (the app holds the words and icons). */
     private function tiles(User $user)
+    {
+        $tiles = $this->roleTiles($user);
+
+        // Trucks (Magari) switched off: no truck tiles.
+        return config('modules.trucks') ? $tiles : array_values(array_diff($tiles, ['trucks', 'trips', 'start_trip', 'trip_expense']));
+    }
+
+    private function roleTiles(User $user)
     {
         return match ($user->role) {
             User::ROLE_MBAO => ['sell', 'invoice', 'payment', 'customers', 'expense', 'stock', 'top_products', 'end_day'],

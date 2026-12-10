@@ -26,6 +26,9 @@ class EnsureAppUser
             'Not allowed. / Hairuhusiwi.'
         );
 
+        // Drivers only use the Trucks module; while it is off they are signed out.
+        abort_if($user->role === \App\Models\User::ROLE_DRIVER && !config('modules.trucks'), 403, 'The Trucks (Magari) module is turned off for now. / Moduli ya Magari imezimwa kwa sasa.');
+
         $picked = $request->header('X-Store-Id');
         if ($user->hasFullAccess() && ctype_digit((string) $picked)) {
             session()->put(Store::SESSION_KEY, (int) $picked);

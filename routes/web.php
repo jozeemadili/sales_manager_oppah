@@ -69,7 +69,7 @@ Route::get('/sw.js', [\App\Http\Controllers\PwaController::class, 'serviceWorker
 Route::get('/offline', [\App\Http\Controllers\PwaController::class, 'offline'])->name('pwa-offline');
 Route::get('/pwa/{file}', [\App\Http\Controllers\PwaController::class, 'icon'])->where('file', '[a-z0-9\-]+\.png')->name('pwa-icon');
 Route::get('/{id}',[InvoiceController::class, 'download'])->name('free-quotation-download');
-Route::get('/l/{id}',[LogisticsController::class, 'download'])->name('free-ledger-download');
+Route::get('/l/{id}',[LogisticsController::class, 'download'])->name('free-ledger-download')->middleware('module:trucks');
 // Customer statement opened from the QR code on a printed payment reminder (signed, no login)
 Route::get('/s/{id}', [CustomerStatementController::class, 'publicPdf'])->middleware('signed')->name('customer-statement-public');
 // Bank slip photo inside a push notification (signed link; the phone downloads it to show the picture)
@@ -86,7 +86,7 @@ Route::group(['prefix' => 'v1/','middleware' => ['auth']], function()
     
     Route::view('dashboard-overview', 'admin.dashboard.overview')->name('home-overview');
     Route::view('dashboard-hotel', 'admin.dashboard.home-hotel')->name('home-hotel');
-    Route::view('dashboard-truck', 'admin.dashboard.home-truck')->name('home-truck');
+    Route::view('dashboard-truck', 'admin.dashboard.home-truck')->name('home-truck')->middleware('module:trucks');
     Route::view('dashboard-hardcore', 'admin.dashboard.home-hardware')->name('home-hardcore');
     Route::view('summary', 'admin.dashboard.general_summary')->name('general');
     // my routes
@@ -206,46 +206,46 @@ Route::group(['prefix' => 'v1/','middleware' => ['auth']], function()
     Route::get('my/suppliers', [CategoriesController::class, 'getmySuppliers'])->name('my-suppliers');
     Route::post('my/suppliers', [CategoriesController::class, 'getmySuppliers'])->name('my-suppliers');
 
-    Route::get('bank/deposit', [LogisticsController::class, 'getBankDeposit'])->name('bank-deposit');
-    Route::post('/bank-deposits/store', [LogisticsController::class, 'storeBankDeposit'])->name('bank-deposits.store');
+    Route::get('bank/deposit', [LogisticsController::class, 'getBankDeposit'])->name('bank-deposit')->middleware('module:trucks');
+    Route::post('/bank-deposits/store', [LogisticsController::class, 'storeBankDeposit'])->name('bank-deposits.store')->middleware('module:trucks');
     Route::get('bank-deposits/slips/{id}', [BankDepositSlipController::class, 'show'])->name('bank-deposit-slip');
     Route::get('day-closures/{id}/pdf', [DayClosureController::class, 'pdf'])->name('day-closure-pdf');
 
     
     
-    Route::get('trips/management', [LogisticsController::class, 'getTriproutes'])->name('trips-management');
-    Route::post('/add-truck-route', [LogisticsController::class, 'saveTriproutes'])->name('add-truck-route');
-    Route::get('/generate-trip-no', [LogisticsController::class, 'generateTripNoAjax'])->name('generate-trip-no');
+    Route::get('trips/management', [LogisticsController::class, 'getTriproutes'])->name('trips-management')->middleware('module:trucks');
+    Route::post('/add-truck-route', [LogisticsController::class, 'saveTriproutes'])->name('add-truck-route')->middleware('module:trucks');
+    Route::get('/generate-trip-no', [LogisticsController::class, 'generateTripNoAjax'])->name('generate-trip-no')->middleware('module:trucks');
 
-    Route::get('truck/reports', [LogisticsController::class, 'getTriproutesReports'])->name('truck-reports');
+    Route::get('truck/reports', [LogisticsController::class, 'getTriproutesReports'])->name('truck-reports')->middleware('module:trucks');
     // truck-ejy/truck-erw are per-vehicle routes hardcoded to plates
     // T821EJY/T343ERW (see sidebar.blade.php). Adding a third truck means
     // adding a third route here — not parameterized in this pass
     // (ammendments.md §4) to avoid touching sidebar route names.
-    Route::get('truck/ejy', [LogisticsController::class, 'getTriproutesReports'])->name('truck-ejy');
-    Route::get('truck/erw', [LogisticsController::class, 'getTriproutesReports'])->name('truck-erw');
+    Route::get('truck/ejy', [LogisticsController::class, 'getTriproutesReports'])->name('truck-ejy')->middleware('module:trucks');
+    Route::get('truck/erw', [LogisticsController::class, 'getTriproutesReports'])->name('truck-erw')->middleware('module:trucks');
 
     // truck-reports
 
-    Route::get('truck/drivers', [LogisticsController::class, 'get'])->name('truck-drivers');
-    Route::post('/trucks/add', [LogisticsController::class, 'saveTruck'])->name('add-truck');
-    Route::post('record/expense/truck', [LogisticsController::class, 'registerNewExpensesTruck'])->name('record-expense-truck');
-    Route::post('/record-route-plan', [LogisticsController::class, 'saveReoutePlan'])->name('record-route-plan');
-    Route::get('/delete-unsubmited-route/{id}/{status}', [LogisticsController::class, 'deleteUnsubmittedRoute'])->name('delete-unsubmited-route');
-    Route::get('/delete-unsubmited-plam/{id}/{status}', [LogisticsController::class, 'deleteUnsubmittedRoutePlan'])->name('delete-unsubmited-plam');
-    Route::get('/delete-unsubmited-expense/{id}/{status}', [LogisticsController::class, 'deleteUnsubmittedExpenseTrip'])->name('delete-unsubmited-expense');
-    Route::get('send/approve/{id}', [LogisticsController::class, 'sendProductsToApprove'])->name('send-approve');
-    Route::get('ledger/invoice/download/{id}',[LogisticsController::class, 'download'])->name('invoice-download-ledger');
+    Route::get('truck/drivers', [LogisticsController::class, 'get'])->name('truck-drivers')->middleware('module:trucks');
+    Route::post('/trucks/add', [LogisticsController::class, 'saveTruck'])->name('add-truck')->middleware('module:trucks');
+    Route::post('record/expense/truck', [LogisticsController::class, 'registerNewExpensesTruck'])->name('record-expense-truck')->middleware('module:trucks');
+    Route::post('/record-route-plan', [LogisticsController::class, 'saveReoutePlan'])->name('record-route-plan')->middleware('module:trucks');
+    Route::get('/delete-unsubmited-route/{id}/{status}', [LogisticsController::class, 'deleteUnsubmittedRoute'])->name('delete-unsubmited-route')->middleware('module:trucks');
+    Route::get('/delete-unsubmited-plam/{id}/{status}', [LogisticsController::class, 'deleteUnsubmittedRoutePlan'])->name('delete-unsubmited-plam')->middleware('module:trucks');
+    Route::get('/delete-unsubmited-expense/{id}/{status}', [LogisticsController::class, 'deleteUnsubmittedExpenseTrip'])->name('delete-unsubmited-expense')->middleware('module:trucks');
+    Route::get('send/approve/{id}', [LogisticsController::class, 'sendProductsToApprove'])->name('send-approve')->middleware('module:trucks');
+    Route::get('ledger/invoice/download/{id}',[LogisticsController::class, 'download'])->name('invoice-download-ledger')->middleware('module:trucks');
 
-    Route::get('send/approve/deposit/{id}', [LogisticsController::class, 'sendProductsToApproveDeposit'])->name('send-approve-deposit');
+    Route::get('send/approve/deposit/{id}', [LogisticsController::class, 'sendProductsToApproveDeposit'])->name('send-approve-deposit')->middleware('module:trucks');
 
-    Route::get('/delete-unsubmited-deposit/{id}/{status}', [LogisticsController::class, 'deleteUnsubmittedDeposit'])->name('delete-unsubmited-deposit');
+    Route::get('/delete-unsubmited-deposit/{id}/{status}', [LogisticsController::class, 'deleteUnsubmittedDeposit'])->name('delete-unsubmited-deposit')->middleware('module:trucks');
 
     
 
-    Route::get('route/preview/{id}',[LogisticsController::class, 'RoutePreview'])->name('route-preview');
-    Route::post('trips/{id}/location', [TripLocationController::class, 'store'])->name('trip-location-store');
-    Route::get('trips/map', [TripLocationController::class, 'map'])->name('trips-map');
+    Route::get('route/preview/{id}',[LogisticsController::class, 'RoutePreview'])->name('route-preview')->middleware('module:trucks');
+    Route::post('trips/{id}/location', [TripLocationController::class, 'store'])->name('trip-location-store')->middleware('module:trucks');
+    Route::get('trips/map', [TripLocationController::class, 'map'])->name('trips-map')->middleware('module:trucks');
 
     
     //customer managemnt

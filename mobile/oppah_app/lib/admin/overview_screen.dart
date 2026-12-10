@@ -159,7 +159,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
 
         const SizedBox(height: 16),
         _section(tr('by_business'), Icons.dashboard_outlined),
-        for (final m in ['mbao', 'hardware', 'trucks']) _moduleCard(m, Map<String, dynamic>.from(_data![m] ?? {})),
+        for (final m in ['mbao', 'hardware', 'trucks'].where(Session.moduleOn)) _moduleCard(m, Map<String, dynamic>.from(_data![m] ?? {})),
 
         const SizedBox(height: 16),
         _section(tr('mbao_stores_today'), Icons.storefront_outlined),

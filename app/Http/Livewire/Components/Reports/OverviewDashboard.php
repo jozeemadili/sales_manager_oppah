@@ -39,7 +39,11 @@ class OverviewDashboard extends Component
     {
         $this->loadMbao();
         $this->loadHardware();
-        $this->loadTrucks();
+        // Trucks (Magari) can be switched off (config/modules.php): zeros, section hidden.
+        $this->trucks = ['fleet_size' => 0, 'trips_this_month' => 0, 'revenue_today' => 0, 'balance_this_month' => 0, 'deposits_this_month' => 0];
+        if (config('modules.trucks')) {
+            $this->loadTrucks();
+        }
     }
 
     private function companyId(): int

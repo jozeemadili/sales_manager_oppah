@@ -20,10 +20,12 @@
             <span class="ov-hero-stat__label">Customers &middot; Mbao + Hardware</span>
             <span class="ov-hero-stat__value">{{ number_format($combinedCustomers, 0) }}</span>
         </div>
+        @if(config('modules.trucks'))
         <div class="ov-hero-stat">
             <span class="ov-hero-stat__label">Fleet Size</span>
             <span class="ov-hero-stat__value">{{ number_format($trucks['fleet_size'], 0) }}</span>
         </div>
+        @endif
     </div>
 
     <!-- Combined monthly performance -->
@@ -104,6 +106,7 @@
             <div id="ov_chart_hardware" class="ov-chart"></div>
         </div>
 
+        @if(config('modules.trucks'))
         <div class="ov-card ov-card--module ov-card--truck">
             <div class="ov-card__head">
                 <div class="ov-card__title">
@@ -134,6 +137,7 @@
             </div>
             <div id="ov_chart_truck" class="ov-chart"></div>
         </div>
+        @endif
 
     </div>
 </div>
@@ -323,7 +327,7 @@
                 series: [
                     { name: 'Mbao', data: @json($mbaoSales) },
                     { name: 'Hardware', data: @json($hardwareSales) },
-                    { name: 'Trucks (net balance)', data: @json($truckBalance) },
+                    @if(config('modules.trucks')){ name: 'Trucks (net balance)', data: @json($truckBalance) },@endif
                 ],
             });
 
@@ -349,7 +353,7 @@
                 series: [{ name: 'Sales', data: @json($hardwareSales) }],
             });
 
-            Highcharts.chart('ov_chart_truck', {
+            if (document.getElementById('ov_chart_truck')) Highcharts.chart('ov_chart_truck', {
                 chart: { type: 'column', backgroundColor: 'transparent' },
                 title: { text: '' },
                 credits: { enabled: false },

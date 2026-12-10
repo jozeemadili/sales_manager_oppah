@@ -141,6 +141,7 @@ class AdminController extends Controller
     {
         [$from, $to] = $this->period($request, Carbon::now()->startOfMonth());
         $module = in_array($request->query('module'), self::MODULES, true) ? $request->query('module') : 'all';
+        abort_if($module === 'trucks' && !config('modules.trucks'), 403, 'The Trucks (Magari) module is turned off for now. / Moduli ya Magari imezimwa kwa sasa.');
         $day = $this->date($request->query('day'));
 
         if ($module === 'all') {

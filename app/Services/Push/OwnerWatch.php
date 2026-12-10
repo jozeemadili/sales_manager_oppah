@@ -104,7 +104,10 @@ class OwnerWatch
 
     protected function deposits()
     {
-        $rows = BankDeposist::with('files')->where('created_at', '>=', $this->since)->get();
+        $rows = BankDeposist::with('files')->where('created_at', '>=', $this->since)
+            // Trucks (Magari) switched off: only Mbao deposits.
+            ->when(!config('modules.trucks'), fn ($q) => $q->where('source', BankDeposist::SOURCE_MBAO))
+            ->get();
         foreach ($rows as $d) {
             $amount = Notifier::money($d->deposited_amount);
             $by = $this->userName($d->deposited_by);
@@ -149,6 +152,9 @@ class OwnerWatch
             'expenses_records_tuli' => [['Hardware', 'Hardware'], 'expenses_tuli'],
             'expenses_records_trucks' => [['Trucks', 'Magari'], 'expenses'],
         ];
+        if (!config('modules.trucks')) {
+            unset($tables['expenses_records_trucks']);
+        }
         foreach ($tables as $table => [$label, $typeTable]) {
             $rows = DB::table($table)->where('amount_used', '>=', $min)->where('reg_at', '>=', $this->since)->get();
             foreach ($rows as $e) {

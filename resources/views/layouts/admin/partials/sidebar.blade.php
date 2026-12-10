@@ -26,7 +26,7 @@
                             <li><a href="{{route('home')}}" class="{{routeActive('home')}}"> - Summary Mbao</a></li>
                             @endif
 
-                            @if(Auth::user()->hasFullAccess() || Auth::user()->role == 'Driver')
+                            @if(config('modules.trucks') && (Auth::user()->hasFullAccess() || Auth::user()->role == 'Driver'))
                             <li><a href="{{route('home-truck')}}" class="{{routeActive('home-truck')}}"> - Summary Trucks</a></li>
                             @endif
 
@@ -146,7 +146,7 @@
                     </li>
                     @endif
 
-                    @if(Auth::user()->role == 'Driver')
+                    @if(config('modules.trucks') && Auth::user()->role == 'Driver')
                     <li class="dropdown">
                         <a class="nav-link menu-title {{(request()->is('v1/products/*')) ? 'active' : ''}}" href="javascript:void(0)"><i data-feather="grid"></i><span>Logistics</span></a>
                         <ul class="nav-submenu menu-content" style="display: {{ (request()->is('v1/products/*')) ? 'block' : '' }};">
@@ -166,7 +166,7 @@
                     </li>
                     @endif
 
-                    @if(Auth::user()->hasFullAccess())
+                    @if(config('modules.trucks') && Auth::user()->hasFullAccess())
                     <li class="dropdown">
                         <a class="nav-link menu-title {{(request()->is('v1/products/*')) ? 'active' : ''}}" href="javascript:void(0)"><i data-feather="grid"></i><span>Logistics</span></a>
                         <ul class="nav-submenu menu-content" style="display: {{ (request()->is('v1/products/*')) ? 'block' : '' }};">

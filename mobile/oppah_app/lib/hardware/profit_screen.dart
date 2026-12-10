@@ -135,7 +135,7 @@ class _ProfitScreenState extends State<ProfitScreen> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
             child: Row(children: [
-              for (final m in ['all', 'mbao', 'hardware', 'trucks']) ...[
+              for (final m in ['all', 'mbao', 'hardware', 'trucks'].where(Session.moduleOn)) ...[
                 ChoiceChip(
                   avatar: Icon(moduleIcons[m], size: 18),
                   showCheckmark: false,
@@ -267,7 +267,7 @@ class _ProfitScreenState extends State<ProfitScreen> {
 /// Net profit of each business (owner view of "all").
 Widget _moduleLines(Map<String, dynamic> byModule, {ValueChanged<String>? onTap}) => Card(
       child: Column(children: [
-        for (final m in ['mbao', 'hardware', 'trucks'])
+        for (final m in ['mbao', 'hardware', 'trucks'].where(Session.moduleOn))
           if (byModule[m] != null)
             ListTile(
               onTap: onTap == null ? null : () => onTap(m),

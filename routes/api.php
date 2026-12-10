@@ -100,9 +100,9 @@ Route::prefix('app/v1')->group(function () {
             Route::get('profit', 'profit');
             Route::get('top-products', 'topProducts');
             Route::get('reports', 'reports');
-            Route::get('trucks', 'trucks');
-            Route::get('trucks/map', 'trucksMap');
-            Route::get('trucks/trips/{id}', 'trip')->whereNumber('id');
+            Route::get('trucks', 'trucks')->middleware('module:trucks');
+            Route::get('trucks/map', 'trucksMap')->middleware('module:trucks');
+            Route::get('trucks/trips/{id}', 'trip')->whereNumber('id')->middleware('module:trucks');
             Route::get('approvals', 'approvals');
             Route::post('approvals/{type}/{id}/{action}', 'decide')->whereIn('type', ['edit', 'transfer', 'edit_old', 'transfer_old'])->whereIn('action', ['approve', 'reject'])->whereNumber('id');
         });
@@ -110,7 +110,7 @@ Route::prefix('app/v1')->group(function () {
 });
 
 // Driver Android app (mobile/driver_app)
-Route::prefix('driver/v1')->group(function () {
+Route::prefix('driver/v1')->middleware('module:trucks')->group(function () {
     Route::post('login', [DriverAppController::class, 'login'])->middleware('throttle:10,1');
 
     Route::middleware('auth:sanctum')->group(function () {

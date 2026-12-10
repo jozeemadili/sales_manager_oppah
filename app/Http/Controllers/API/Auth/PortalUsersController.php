@@ -38,6 +38,7 @@ class PortalUsersController extends Controller
         }
         elseif ($user->role == 'Driver')
         {
+            abort_unless(config('modules.trucks'), 403, 'The Trucks (Magari) module is turned off for now. / Moduli ya Magari imezimwa kwa sasa.');
             if (Auth::user()->hasFullAccess()) {
                 // Admin sees all trucks
                 $OurTruck = OurTruck::orderBy('id', 'desc')->get();
@@ -264,6 +265,14 @@ class PortalUsersController extends Controller
         else
         {
             $user = User::where('email', $request['email'])->first();
+                // Drivers only use the Trucks module; while it is off they cannot sign in.
+                if ($user->role == 'Driver' && !config('modules.trucks'))
+                {
+                    Auth::logout();
+                    $request->session()->invalidate();
+                    $request->session()->regenerateToken();
+                    return redirect('/')->with('error', 'The Trucks (Magari) module is turned off for now. / Moduli ya Magari imezimwa kwa sasa.');
+                }
                 if($user->status != 'Active')
                 {
                     // Auth::attempt already signed them in: sign out again.
