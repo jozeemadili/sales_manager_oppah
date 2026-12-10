@@ -250,6 +250,7 @@ class HardwareController extends Controller
             'items' => ['required', 'array', 'min:1', 'max:100'],
             'items.*.product_id' => ['required', 'integer'],
             'items.*.qty' => ['required', 'numeric', 'gt:0'],
+            'items.*.price' => ['nullable', 'numeric', 'gt:0'],
             'confirm' => ['boolean'],
             'paid_now' => ['nullable', 'numeric', 'min:0'],
         ]);
@@ -261,11 +262,27 @@ class HardwareController extends Controller
 
         CustomersTuli::where('company_id', $user->company_id)->findOrFail($data['customer_id']);
 
-        $items = array_map(fn ($i) => ['product_id' => $i['product_id'], 'qty' => $i['qty']], $data['items']);
+        $items = array_map(fn ($i) => ['product_id' => $i['product_id'], 'qty' => $i['qty'], 'price' => $i['price'] ?? null], $data['items']);
         $invoice = HardwareSales::createInvoice($user, (int) $data['customer_id'], $items, (bool) ($data['confirm'] ?? true), (float) ($data['paid_now'] ?? 0));
         AppSyncRequest::remember($user->id, $data['uuid'] ?? null, 'hw_invoice', $invoice->id);
 
         return $this->invoiceShow($invoice->id);
+    }
+
+    /** Change a proforma (Pending invoice): its items, quantities and prices. */
+    public function updateInvoice(Request $request, $id)
+    {
+        $data = $request->validate([
+            'items' => ['required', 'array', 'min:1', 'max:100'],
+            'items.*.product_id' => ['required', 'integer'],
+            'items.*.qty' => ['required', 'numeric', 'gt:0'],
+            'items.*.price' => ['nullable', 'numeric', 'gt:0'],
+        ]);
+        HardwareSales::invoices()->findOrFail($id);
+        $items = array_map(fn ($i) => ['product_id' => $i['product_id'], 'qty' => $i['qty'], 'price' => $i['price'] ?? null], $data['items']);
+        HardwareSales::updateInvoice(Auth::user(), $id, $items);
+
+        return $this->invoiceShow($id);
     }
 
     public function confirmInvoice($id)
@@ -477,6 +494,11 @@ class HardwareController extends Controller
             $data['pdf_url'] = null;
             $data['items'] = $i->invoice_items_tuli->map(fn ($it) => [
                 'name' => optional($it->products_tuli)->product_name,
+                // For editing a proforma in the app (same fields as the product picker).
+                'product_id' => $it->product_id,
+                'normal_price' => (float) optional($it->products_tuli)->selling_price,
+                'stock' => (float) optional($it->products_tuli)->qty_remained,
+                'unit' => optional($it->products_tuli)->unit_of_measuer,
                 'qty' => (float) $it->qty,
                 'price' => (float) $it->price,
                 'total' => (float) $it->qty * (float) $it->price,

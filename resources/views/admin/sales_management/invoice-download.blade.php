@@ -218,7 +218,7 @@
                 <main>
                 <div class="col company-details-heading">
                 @if($quotation->status == 'Pending')
-                  <div class="text-gray-light"><b> PROFOMAL INVOICE </b></div>
+                  <div class="text-gray-light"><b> PROFORMA INVOICE </b></div>
                   @elseif($quotation->status == 'Confirmed')
                   <div class="text-gray-light"><b> INVOICE </b></div>
                   @elseif($quotation->status == 'Paid')

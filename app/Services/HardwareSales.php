@@ -124,11 +124,16 @@ class HardwareSales
      * New invoice at the products' selling prices (as on the portal). With
      * $confirm the stock is taken out at once; $paidNow records a first payment.
      */
+    /**
+     * New invoice. It starts as a proforma (Pending): nothing leaves the
+     * store until it is confirmed. $items: [['product_id', 'qty', 'price'?]];
+     * a price may be lower or higher than the normal one.
+     */
     public static function createInvoice(User $user, int $customerId, array $items, bool $confirm, float $paidNow = 0)
     {
         return DB::transaction(function () use ($user, $customerId, $items, $confirm, $paidNow) {
-            $lines = self::lockLines($items);
-            $total = array_sum(array_map(fn ($l) => $l['qty'] * (float) $l['product']->selling_price, $lines));
+            $lines = self::invoicePrices(self::lockLines($items));
+            $total = array_sum(array_map(fn ($l) => $l['qty'] * $l['price'], $lines));
 
             if ($paidNow > $total + 0.001) {
                 self::fail('paid_now', 'Payment is more than the invoice total. / Malipo yamezidi jumla ya ankara.');
@@ -144,28 +149,7 @@ class HardwareSales
                 'amount_paid' => 0,
                 'amount_remained' => $total,
             ]);
-
-            foreach ($lines as $line) {
-                InvoiceItemsTuli::create([
-                    'invoice_id' => $invoice->id,
-                    'product_id' => $line['product']->id,
-                    'qty' => $line['qty'],
-                    'price' => $line['product']->selling_price,
-                    'status' => 'Pending',
-                ]);
-
-                SalesTuli::create([
-                    'product_id' => $line['product']->id,
-                    'quantity' => $line['qty'],
-                    'selling_price' => $line['product']->selling_price,
-                    'sold_by' => $user->id,
-                    'status' => 'invoiced',
-                    'date_sold' => Carbon::now()->format('Y-m-d H:i:s'),
-                    'company_id' => $user->company_id,
-                    'customer_id' => $customerId,
-                    'invoice_issued_id' => $invoice->id,
-                ]);
-            }
+            self::writeInvoiceLines($user, $invoice, $lines);
 
             if ($confirm) {
                 self::confirmInvoice($invoice->id);
@@ -177,6 +161,77 @@ class HardwareSales
 
             return $invoice->fresh();
         });
+    }
+
+    /** Change the items of a proforma (Pending invoice): quantities, prices, add or remove. */
+    public static function updateInvoice(User $user, $invoiceId, array $items)
+    {
+        return DB::transaction(function () use ($user, $invoiceId, $items) {
+            $invoice = self::invoices()->lockForUpdate()->findOrFail($invoiceId);
+            if ($invoice->status !== 'Pending') {
+                self::fail('invoice', 'Only a proforma (not yet confirmed) can be changed. / Proforma tu (haijathibitishwa) ndiyo inaweza kubadilishwa.');
+            }
+            $lines = self::invoicePrices(self::lockLines($items));
+            $total = array_sum(array_map(fn ($l) => $l['qty'] * $l['price'], $lines));
+
+            $oldItems = InvoiceItemsTuli::where('invoice_id', $invoice->id)->pluck('id');
+            SalesTuli::where('invoice_issued_id', $invoice->id)->where('status', 'invoiced')->delete();
+            InvoiceItemsTuli::whereIn('id', $oldItems)->delete();
+            self::writeInvoiceLines($user, $invoice, $lines);
+
+            $invoice->total_invoice_amount = $total;
+            $invoice->amount_remained = max(0, $total - (float) $invoice->amount_paid);
+            $invoice->save();
+
+            return $invoice->fresh();
+        });
+    }
+
+    // The price of each line: the one asked for (above 0), else the normal price.
+    private static function invoicePrices(array $lines)
+    {
+        foreach ($lines as &$line) {
+            $normal = (float) $line['product']->selling_price;
+            $asked = $line['price'] ?? null;
+            $line['price'] = $asked === null || $asked === '' ? $normal : round((float) $asked, 2);
+            if ($line['price'] <= 0) {
+                self::fail('items', 'Price for '.$line['product']->product_name.' must be above 0. / Bei ya '.$line['product']->product_name.' iwe juu ya 0.');
+            }
+            $line['normal'] = $normal;
+        }
+        unset($line);
+
+        return $lines;
+    }
+
+    private static function writeInvoiceLines(User $user, $invoice, array $lines)
+    {
+        foreach ($lines as $line) {
+            $lower = $line['price'] < $line['normal'];
+            $item = InvoiceItemsTuli::create([
+                'invoice_id' => $invoice->id,
+                'product_id' => $line['product']->id,
+                'qty' => $line['qty'],
+                'price' => $line['price'],
+                'status' => 'Pending',
+                // Same marks as the portal's discount button.
+                'discount' => $lower ? 'yes' : null,
+                'discounte_by' => $lower ? $user->id : null,
+                'date_discounted' => $lower ? Carbon::now() : null,
+            ]);
+
+            SalesTuli::create([
+                'product_id' => $line['product']->id,
+                'quantity' => $line['qty'],
+                'selling_price' => $line['price'],
+                'sold_by' => $user->id,
+                'status' => 'invoiced',
+                'date_sold' => Carbon::now()->format('Y-m-d H:i:s'),
+                'company_id' => $user->company_id,
+                'customer_id' => $invoice->customer_id,
+                'invoice_issued_id' => $invoice->id,
+            ]);
+        }
     }
 
     /** The portal's Confirm (invoiceStatusUpdate): date set to now, stock taken out. */

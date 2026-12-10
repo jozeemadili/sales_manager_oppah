@@ -32,10 +32,15 @@ class StatusPill extends StatelessWidget {
       );
 }
 
-/// Ankara mpya: customer + items at the normal prices, optionally confirmed
-/// (goods leave now, stock taken out) and part-paid in the same step.
+/// Ankara mpya: customer + items (price may go up or down). It is saved as a
+/// PROFORMA first: nothing leaves the store. The customer can see it (PDF /
+/// WhatsApp), it can be changed, and Confirm on the invoice makes it a real
+/// invoice and takes the stock out (same as the portal).
+/// With [invoice] it edits that proforma instead.
 class NewInvoiceScreen extends StatefulWidget {
-  const NewInvoiceScreen({super.key});
+  final Map<String, dynamic>? invoice;
+
+  const NewInvoiceScreen({super.key, this.invoice});
 
   @override
   State<NewInvoiceScreen> createState() => _NewInvoiceScreenState();
@@ -44,17 +49,31 @@ class NewInvoiceScreen extends StatefulWidget {
 class _NewInvoiceScreenState extends State<NewInvoiceScreen> {
   Map<String, dynamic>? _customer;
   final List<CartLine> _cart = [];
-  final _paid = TextEditingController();
-  bool _confirm = true;
   bool _busy = false;
   String _uuid = Api.newUuid();
 
+  bool get _editing => widget.invoice != null;
   double get _total => _cart.fold(0, (s, l) => s + l.total);
 
   @override
-  void dispose() {
-    _paid.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    final inv = widget.invoice;
+    if (inv != null) {
+      _customer = {'id': inv['customer_id'], 'name': inv['customer'], 'phone': inv['customer_phone']};
+      for (final i in List<Map<String, dynamic>>.from(inv['items'] ?? [])) {
+        if (i['product_id'] == null) continue;
+        final line = CartLine({
+          'id': i['product_id'],
+          'name': i['name'],
+          'price': i['normal_price'] ?? i['price'],
+          'stock': i['stock'] ?? i['qty'],
+          'unit': i['unit'],
+        }, qty: (i['qty'] as num).toDouble());
+        line.price = (i['price'] as num).toDouble();
+        _cart.add(line);
+      }
+    }
   }
 
   Future<void> _pickCustomer() async {
@@ -76,23 +95,29 @@ class _NewInvoiceScreenState extends State<NewInvoiceScreen> {
     });
   }
 
-  Future<void> _create() async {
-    final paid = parseMoney(_paid.text);
-    if (paid > _total) {
-      toast(context, pickLanguage('Payment is more than the invoice total. / Malipo yamezidi jumla ya ankara.'), error: true);
-      return;
-    }
+  List<Map<String, dynamic>> get _items => [
+        for (final l in _cart) {'product_id': l.id, 'qty': l.qty, if (l.priceChanged) 'price': l.price},
+      ];
+
+  Future<void> _save() async {
     setState(() => _busy = true);
     try {
+      if (_editing) {
+        await Session.api.post('$shopApi/invoices/${widget.invoice!['id']}/items', {'items': _items});
+        if (!mounted) return;
+        toast(context, tr('proforma_saved'));
+        Navigator.of(context).pop(true);
+        return;
+      }
       final res = await Session.api.post('$shopApi/invoices', {
         'uuid': _uuid,
         'customer_id': _customer!['id'],
-        'confirm': _confirm,
-        'paid_now': _confirm ? paid : 0,
-        'items': [for (final l in _cart) {'product_id': l.id, 'qty': l.qty}],
+        // A proforma: Confirm on the invoice takes the stock out.
+        'confirm': false,
+        'items': _items,
       });
       if (!mounted) return;
-      toast(context, tr('invoice_created'));
+      toast(context, tr('proforma_created'));
       Navigator.of(context).pushReplacement(MaterialPageRoute(
           builder: (_) => InvoiceScreen(invoiceId: res['invoice']['id'] as int, initial: Map<String, dynamic>.from(res['invoice']))));
     } on ApiException catch (e) {
@@ -107,15 +132,18 @@ class _NewInvoiceScreenState extends State<NewInvoiceScreen> {
     final locked = dayLocked;
     final over = _cart.any((l) => l.qty > l.stock);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('invoice_title'))),
+      appBar: AppBar(title: Text(tr(_editing ? 'edit_proforma' : 'invoice_title'))),
       body: Column(children: [
         Expanded(
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 16), children: [
             if (locked) ...[NoteBar(tr('day_closed_note'), icon: Icons.lock_clock), const SizedBox(height: 12)],
+            NoteBar(tr('proforma_note'), icon: Icons.description_outlined),
+            const SizedBox(height: 8),
             Card(
               child: ListTile(
                 minTileHeight: 68,
-                onTap: locked ? null : _pickCustomer,
+                // The customer of an existing proforma stays the same.
+                onTap: locked || _editing ? null : _pickCustomer,
                 leading: const Icon(Icons.person_outline, color: OppahTheme.blue, size: 30),
                 title: Text(_customer == null ? tr('pick_customer') : '${_customer!['name']}',
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: _customer == null ? OppahTheme.blue : OppahTheme.ink)),
@@ -125,14 +153,13 @@ class _NewInvoiceScreenState extends State<NewInvoiceScreen> {
                         if (_customer!['phone'] != null) '${_customer!['phone']}',
                         if ((_customer!['owing'] as num? ?? 0) > 0) '${tr('owes')} ${money(_customer!['owing'])}',
                       ].join(' · ')),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: _editing ? null : const Icon(Icons.chevron_right),
               ),
             ),
             const SizedBox(height: 8),
             for (final line in _cart)
               CartLineCard(
                 line: line,
-                priceEditable: false,
                 onChanged: () => setState(() => _uuid = Api.newUuid()),
                 onRemove: () => setState(() { _cart.remove(line); _uuid = Api.newUuid(); }),
               ),
@@ -143,19 +170,8 @@ class _NewInvoiceScreenState extends State<NewInvoiceScreen> {
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
             ),
             if (_cart.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Card(
-                child: SwitchListTile(
-                  value: _confirm,
-                  onChanged: (v) => setState(() { _confirm = v; _uuid = Api.newUuid(); }),
-                  title: Text(tr('confirm_now'), style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(tr('confirm_now_hint')),
-                ),
-              ),
-              if (_confirm) ...[
-                const SizedBox(height: 12),
-                MoneyField(controller: _paid, label: tr('paid_now'), onChanged: (_) => setState(() => _uuid = Api.newUuid())),
-              ],
+              const SizedBox(height: 8),
+              Text(tr('tap_price_hint'), style: const TextStyle(color: OppahTheme.muted, fontSize: 13)),
             ],
           ]),
         ),
@@ -167,11 +183,9 @@ class _NewInvoiceScreenState extends State<NewInvoiceScreen> {
               top: false,
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Line(tr('total'), '${tr('tsh')} ${money(_total)}', bold: true),
-                if (_confirm && parseMoney(_paid.text) > 0)
-                  Line(tr('remaining'), money(_total - parseMoney(_paid.text)), color: OppahTheme.red),
                 const SizedBox(height: 8),
-                BigButton(tr('create_invoice'), icon: Icons.receipt_long, busy: _busy,
-                    onPressed: locked || _customer == null || (over && _confirm) ? null : _create),
+                BigButton(tr(_editing ? 'save_changes' : 'create_proforma'), icon: Icons.description_outlined, busy: _busy,
+                    onPressed: locked || _customer == null || over ? null : _save),
               ]),
             ),
           ),
@@ -443,6 +457,12 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
     await _post('$shopApi/invoices/${widget.invoiceId}/confirm', {});
   }
 
+  // Change a proforma: same screen as a new invoice, filled in.
+  Future<void> _edit() async {
+    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => NewInvoiceScreen(invoice: _inv)));
+    if (changed == true) _load();
+  }
+
   Future<void> _pay() async {
     final remained = (_inv!['remained'] as num).toDouble();
     final c = TextEditingController();
@@ -496,7 +516,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
   String _shareText() {
     final inv = _inv!;
     final b = StringBuffer()
-      ..writeln('*OPPAH* · ${tr('invoice')} ${inv['number']}')
+      ..writeln('*OPPAH* · ${tr(inv['status'] == 'Pending' ? 'proforma' : 'invoice')} ${inv['number']}')
       ..writeln('${tr('customer')}: ${inv['customer']}')
       ..writeln('${inv['date']}')
       ..writeln('');
@@ -559,9 +579,18 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        if (status == 'Pending')
-          BigButton(tr('confirm_invoice'), icon: Icons.local_shipping_outlined, busy: _busy, onPressed: locked ? null : _confirm)
-        else if (remained > 0)
+        if (status == 'Pending') ...[
+          NoteBar(tr('proforma_pending_note'), icon: Icons.description_outlined),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: locked || _busy ? null : _edit,
+            icon: const Icon(Icons.edit_outlined),
+            label: Text(tr('edit_proforma')),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+          ),
+          const SizedBox(height: 10),
+          BigButton(tr('confirm_invoice'), icon: Icons.local_shipping_outlined, busy: _busy, onPressed: locked ? null : _confirm),
+        ] else if (remained > 0)
           BigButton(tr('take_payment'), icon: Icons.payments_outlined, busy: _busy, onPressed: locked ? null : _pay),
         const SizedBox(height: 10),
         Row(children: [

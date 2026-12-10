@@ -52,6 +52,7 @@ Route::prefix('app/v1')->group(function () {
             Route::get('invoices', 'invoices');
             Route::post('invoices', 'createInvoice');
             Route::get('invoices/{id}', 'invoiceShow')->whereNumber('id');
+            Route::post('invoices/{id}/items', 'updateInvoice')->whereNumber('id');
             Route::post('invoices/{id}/confirm', 'confirmInvoice')->whereNumber('id');
             Route::post('invoices/{id}/pay', 'payInvoice')->whereNumber('id');
             Route::get('expenses', 'expenses');
@@ -76,6 +77,7 @@ Route::prefix('app/v1')->group(function () {
             Route::get('invoices', 'invoices');
             Route::post('invoices', 'createInvoice');
             Route::get('invoices/{id}', 'invoiceShow')->whereNumber('id');
+            Route::post('invoices/{id}/items', 'updateInvoice')->whereNumber('id');
             Route::post('invoices/{id}/confirm', 'confirmInvoice')->whereNumber('id');
             Route::post('invoices/{id}/pay', 'payInvoice')->whereNumber('id');
             Route::get('expenses', 'expenses');
