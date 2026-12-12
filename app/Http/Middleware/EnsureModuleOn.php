@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 /** Refuses a page or API of a module that is switched off (config/modules.php). */
 class EnsureModuleOn
 {
-    const NAMES = ['trucks' => 'Trucks (Magari)'];
+    const NAMES = ['trucks' => 'Trucks (Magari)', 'trucks_app' => 'Trucks (Magari)'];
 
     public function handle(Request $request, Closure $next, $module)
     {

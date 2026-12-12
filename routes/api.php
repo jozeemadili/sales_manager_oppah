@@ -102,9 +102,9 @@ Route::prefix('app/v1')->group(function () {
             Route::get('profit', 'profit');
             Route::get('top-products', 'topProducts');
             Route::get('reports', 'reports');
-            Route::get('trucks', 'trucks')->middleware('module:trucks');
-            Route::get('trucks/map', 'trucksMap')->middleware('module:trucks');
-            Route::get('trucks/trips/{id}', 'trip')->whereNumber('id')->middleware('module:trucks');
+            Route::get('trucks', 'trucks')->middleware('module:trucks_app');
+            Route::get('trucks/map', 'trucksMap')->middleware('module:trucks_app');
+            Route::get('trucks/trips/{id}', 'trip')->whereNumber('id')->middleware('module:trucks_app');
             Route::get('approvals', 'approvals');
             Route::post('approvals/{type}/{id}/{action}', 'decide')->whereIn('type', ['edit', 'transfer', 'edit_old', 'transfer_old'])->whereIn('action', ['approve', 'reject'])->whereNumber('id');
         });

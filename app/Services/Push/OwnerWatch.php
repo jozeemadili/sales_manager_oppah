@@ -106,7 +106,7 @@ class OwnerWatch
     {
         $rows = BankDeposist::with('files')->where('created_at', '>=', $this->since)
             // Trucks (Magari) switched off: only Mbao deposits.
-            ->when(!config('modules.trucks'), fn ($q) => $q->where('source', BankDeposist::SOURCE_MBAO))
+            ->when(!config('modules.trucks_app'), fn ($q) => $q->where('source', BankDeposist::SOURCE_MBAO))
             ->get();
         foreach ($rows as $d) {
             $amount = Notifier::money($d->deposited_amount);
@@ -152,7 +152,7 @@ class OwnerWatch
             'expenses_records_tuli' => [['Hardware', 'Hardware'], 'expenses_tuli'],
             'expenses_records_trucks' => [['Trucks', 'Magari'], 'expenses'],
         ];
-        if (!config('modules.trucks')) {
+        if (!config('modules.trucks_app')) {
             unset($tables['expenses_records_trucks']);
         }
         foreach ($tables as $table => [$label, $typeTable]) {

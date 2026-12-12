@@ -22,7 +22,7 @@ class TruckProfit
     protected function trips(Carbon $from, Carbon $to)
     {
         // Trucks (Magari) switched off: no trips, so totals leave them out.
-        if (!config('modules.trucks')) {
+        if (!config('modules.trucks_app')) {
             return collect();
         }
 
