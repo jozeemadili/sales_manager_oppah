@@ -72,6 +72,8 @@ Route::get('/{id}',[InvoiceController::class, 'download'])->name('free-quotation
 Route::get('/l/{id}',[LogisticsController::class, 'download'])->name('free-ledger-download')->middleware('module:trucks');
 // Customer statement opened from the QR code on a printed payment reminder (signed, no login)
 Route::get('/s/{id}', [CustomerStatementController::class, 'publicPdf'])->middleware('signed')->name('customer-statement-public');
+// Hardware invoice / proforma PDF for the app's WhatsApp share (signed, no login)
+Route::get('/hi/{id}', [\App\Http\Controllers\Tuli\HardwareInvoicePdfController::class, 'show'])->middleware('signed')->whereNumber('id')->name('hardware-invoice-pdf');
 // Bank slip photo inside a push notification (signed link; the phone downloads it to show the picture)
 Route::get('/ds/{id}', [\App\Http\Controllers\Stock\BankDepositSlipController::class, 'pushImage'])->middleware('signed:relative')->whereNumber('id')->name('deposit-slip-push');
 // Owner report (Ripoti) as Excel/PDF, opened from the staff app (signed, short-lived, no login)

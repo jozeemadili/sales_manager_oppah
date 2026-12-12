@@ -7,6 +7,7 @@ import '../i18n.dart';
 import '../mbao/shared.dart';
 import '../session.dart';
 import '../theme.dart';
+import '../widgets/skeleton.dart';
 import '../widgets/common.dart';
 import 'stores_screen.dart';
 
@@ -130,7 +131,7 @@ class _DepositScreenState extends State<DepositScreen> {
             Image.network(slipUrl(id), headers: slipHeaders(), width: double.infinity, fit: BoxFit.fitWidth,
                 loadingBuilder: (_, child, p) => p == null
                     ? child
-                    : const SizedBox(height: 220, child: Center(child: CircularProgressIndicator())),
+                    : const Shimmer(child: SkeletonBox(height: 220, radius: 14)),
                 errorBuilder: (_, _, _) => Container(
                     height: 160, color: OppahTheme.line, child: const Center(child: Icon(Icons.broken_image_outlined, size: 48)))),
             Positioned(

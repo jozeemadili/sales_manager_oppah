@@ -5,6 +5,7 @@ import '../i18n.dart';
 import '../mbao/shared.dart';
 import '../session.dart';
 import '../theme.dart';
+import '../widgets/skeleton.dart';
 import '../widgets/common.dart';
 
 /// Idhinisha (owner): Mbao product edits and stock transfers made in the
@@ -218,7 +219,7 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
           ],
           const SizedBox(height: 10),
           if (busy)
-            const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator()))
+            const Shimmer(child: SkeletonBox(height: 48, radius: 12))
           else
             Row(children: [
               Expanded(

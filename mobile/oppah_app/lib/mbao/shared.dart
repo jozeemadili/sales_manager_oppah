@@ -9,6 +9,7 @@ import '../i18n.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/skeleton.dart';
 
 /// Pieces shared by the Mbao cashier screens.
 
@@ -97,7 +98,7 @@ class Loader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (loading) return const Center(child: CircularProgressIndicator());
+    if (loading) return const SkeletonList();
     if (error != null) {
       return Center(
         child: Padding(

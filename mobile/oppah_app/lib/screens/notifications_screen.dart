@@ -8,6 +8,7 @@ import '../i18n.dart';
 import '../mbao/shared.dart';
 import '../session.dart';
 import '../theme.dart';
+import '../widgets/skeleton.dart';
 import '../widgets/common.dart';
 
 /// Arifa: every notification this user got (the same ones the phone shows
@@ -137,7 +138,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   padding: const EdgeInsets.only(top: 8),
                   child: Center(
                     child: _loadingMore
-                        ? const CircularProgressIndicator()
+                        ? const Shimmer(child: SkeletonBox(height: 72, radius: 14))
                         : TextButton(onPressed: _loadMore, child: Text(tr('ntf_more'))),
                   ),
                 ),

@@ -10,6 +10,7 @@ import '../mbao/sell_screen.dart';
 import '../mbao/shared.dart';
 import '../session.dart';
 import '../theme.dart';
+import '../widgets/skeleton.dart';
 import '../widgets/common.dart';
 
 /// Maduka (owner): every Mbao store today — sales, cash, what is left to
@@ -420,7 +421,7 @@ class SlipViewer extends StatelessWidget {
           maxScale: 5,
           child: Center(
             child: Image.network(slipUrl(slipId), headers: slipHeaders(),
-                loadingBuilder: (_, child, progress) => progress == null ? child : const CircularProgressIndicator(color: Colors.white),
+                loadingBuilder: (_, child, progress) => progress == null ? child : const Shimmer(child: SkeletonBox(width: 260, height: 360, radius: 14)),
                 errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined, color: Colors.white, size: 64)),
           ),
         ),

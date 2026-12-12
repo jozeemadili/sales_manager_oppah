@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
@@ -457,6 +461,45 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
     await _post('$shopApi/invoices/${widget.invoiceId}/confirm', {});
   }
 
+  bool _sharing = false;
+
+  // Send the PDF itself (WhatsApp from the share sheet), with a short text.
+  // Without a PDF link, or if the download fails, the text goes on its own.
+  Future<void> _sharePdf() async {
+    final inv = _inv!;
+    final url = inv['pdf_url'] as String?;
+    if (url == null) {
+      await shareOnWhatsApp(context, _shareText(), phone: inv['customer_whatsapp'] as String?);
+      return;
+    }
+    setState(() => _sharing = true);
+    try {
+      final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 40));
+      final bytes = res.bodyBytes;
+      if (res.statusCode != 200 || bytes.length < 5 || String.fromCharCodes(bytes.take(4)) != '%PDF') {
+        throw Exception('pdf');
+      }
+      final kind = inv['status'] == 'Pending' ? 'Proforma' : 'Invoice';
+      final name = '${kind}_${'${inv['number']}'.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_')}.pdf';
+      final file = File('${(await getTemporaryDirectory()).path}/$name');
+      await file.writeAsBytes(bytes, flush: true);
+      if (!mounted) return;
+      final box = context.findRenderObject() as RenderBox?;
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile(file.path, mimeType: 'application/pdf', name: name)],
+        text: '${tr(inv['status'] == 'Pending' ? 'proforma' : 'invoice')} ${inv['number']} · ${inv['customer']} · ${tr('tsh')} ${money(inv['total'])}',
+        subject: name,
+        sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+      ));
+    } catch (_) {
+      if (!mounted) return;
+      toast(context, tr('pdf_share_failed'), error: true);
+      await shareOnWhatsApp(context, _shareText(), phone: inv['customer_whatsapp'] as String?);
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+
   // Change a proforma: same screen as a new invoice, filled in.
   Future<void> _edit() async {
     final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => NewInvoiceScreen(invoice: _inv)));
@@ -596,13 +639,12 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
         Row(children: [
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: () => shareOnWhatsApp(context, _shareText(), phone: inv['customer_whatsapp'] as String?),
-              icon: const Icon(Icons.share),
+              onPressed: _sharing ? null : _sharePdf,
+              icon: _sharing ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.share),
               label: Text(tr('share_whatsapp')),
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
             ),
           ),
-          // Hardware invoices have no public PDF link.
           if (inv['pdf_url'] != null) ...[
             const SizedBox(width: 10),
             OutlinedButton.icon(

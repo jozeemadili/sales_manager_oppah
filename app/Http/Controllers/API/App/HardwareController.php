@@ -16,6 +16,7 @@ use App\Services\HardwareProfit;
 use App\Services\HardwareSales;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -490,8 +491,8 @@ class HardwareController extends Controller
         if ($full) {
             $data['customer_phone'] = optional($customer)->phone ? '0'.ltrim($customer->phone, '0') : null;
             $data['customer_whatsapp'] = optional($customer)->phone ? '255'.ltrim(preg_replace('/\D/', '', $customer->phone), '0') : null;
-            // Hardware invoices have no public PDF link (the portal page needs a login).
-            $data['pdf_url'] = null;
+            // Signed PDF link (30 days) the app downloads to share on WhatsApp.
+            $data['pdf_url'] = URL::temporarySignedRoute('hardware-invoice-pdf', now()->addDays(30), ['id' => $i->id]);
             $data['items'] = $i->invoice_items_tuli->map(fn ($it) => [
                 'name' => optional($it->products_tuli)->product_name,
                 // For editing a proforma in the app (same fields as the product picker).

@@ -223,6 +223,7 @@ const Map<String, Map<String, String>> _words = {
   'confirm_now_hint': {'sw': 'Stoo itapunguzwa sasa hivi', 'en': 'Stock is taken out right away'},
   'paid_now': {'sw': 'Amelipa sasa (si lazima)', 'en': 'Paid now (optional)'},
   'create_invoice': {'sw': 'Tengeneza ankara', 'en': 'Create invoice'},
+  'pdf_share_failed': {'sw': 'PDF haikupatikana, inatumwa kama maandishi.', 'en': 'Could not get the PDF; sending it as text.'},
   'create_proforma': {'sw': 'Tengeneza proforma', 'en': 'Create proforma'},
   'proforma': {'sw': 'Proforma', 'en': 'Proforma'},
   'proforma_note': {'sw': 'Itahifadhiwa kama proforma: mzigo hautoki. Mteja aione, ibadilishe ukitaka, kisha Thibitisha ndipo inakuwa ankara na stoo inapungua.', 'en': 'Saved as a proforma: no goods leave. Show the customer, change it if needed, then Confirm makes it an invoice and takes the stock out.'},
