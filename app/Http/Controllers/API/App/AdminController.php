@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BankDepositFile;
 use App\Models\BankDeposist;
 use App\Models\Store;
+use App\Services\AppDashboard;
 use App\Services\HardwareProfit;
 use App\Services\OwnerDebts;
 use App\Http\Controllers\OwnerReportExportController;
@@ -44,6 +45,21 @@ class AdminController extends Controller
         [$from, $to] = $this->period($request, Carbon::today());
 
         return (new OwnerOverview())->overview($from, $to);
+    }
+
+    /** Owner home chart (?period=week|month|year): Mbao (every store) + Hardware. */
+    public function dashboard(Request $request)
+    {
+        $owner = new OwnerOverview();
+        $reports = [
+            fn ($from, $to) => $owner->mbaoProfit()->report($from, $to),
+            fn ($from, $to) => (new HardwareProfit())->report($from, $to),
+        ];
+        if (config('modules.trucks_app')) {
+            $reports[] = fn ($from, $to) => (new TruckProfit())->report($from, $to);
+        }
+
+        return AppDashboard::build($reports, (string) $request->query('period', 'month'), true);
     }
 
     /** Mbao stores, for the store pickers. */

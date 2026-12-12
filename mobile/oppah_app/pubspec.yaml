@@ -75,6 +75,34 @@ flutter:
 
   assets:
     - assets/logo.png
+    - assets/fonts/OFL-Outfit.txt
+    - assets/fonts/OFL-Karla.txt
+
+  # Outfit (headings, money) and Karla (text), the DukaFlow look; bundled
+  # so they work offline. Licences (OFL) show on the app's licence page.
+  fonts:
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/Outfit-Regular.ttf
+        - asset: assets/fonts/Outfit-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Outfit-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Outfit-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Outfit-ExtraBold.ttf
+          weight: 800
+    - family: Karla
+      fonts:
+        - asset: assets/fonts/Karla-Regular.ttf
+        - asset: assets/fonts/Karla-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Karla-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Karla-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Karla-ExtraBold.ttf
+          weight: 800
 
   # To add assets to your application, add an assets section, like this:
   # assets:

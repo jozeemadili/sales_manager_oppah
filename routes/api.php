@@ -43,6 +43,7 @@ Route::prefix('app/v1')->group(function () {
 
         // Phase 2: Mbao cashier
         Route::prefix('mbao')->controller(\App\Http\Controllers\API\App\MbaoController::class)->group(function () {
+            Route::get('dashboard', 'dashboard');
             Route::get('products', 'products');
             Route::post('cash-sales', 'cashSale');
             Route::get('cash-sales/today', 'cashSalesToday');
@@ -68,6 +69,7 @@ Route::prefix('app/v1')->group(function () {
 
         // Hardware cashier (same answers as mbao/, no End Day; Daily Profit instead)
         Route::prefix('hardware')->controller(\App\Http\Controllers\API\App\HardwareController::class)->group(function () {
+            Route::get('dashboard', 'dashboard');
             Route::get('products', 'products');
             Route::post('cash-sales', 'cashSale');
             Route::get('cash-sales/today', 'cashSalesToday');
@@ -91,6 +93,7 @@ Route::prefix('app/v1')->group(function () {
         // Phase 4: owner (admin) 360° view
         Route::prefix('admin')->controller(\App\Http\Controllers\API\App\AdminController::class)->group(function () {
             Route::get('overview', 'overview');
+            Route::get('dashboard', 'dashboard');
             Route::get('stores', 'stores');
             Route::get('stores/today', 'storesToday');
             Route::get('stores/{id}', 'store')->whereNumber('id');

@@ -1,14 +1,15 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'config.dart';
 import 'i18n.dart';
 import 'push.dart';
-import 'screens/home_screen.dart';
 import 'screens/language_screen.dart';
 import 'screens/lock_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/pin_setup_screen.dart';
+import 'screens/shell.dart';
 import 'session.dart';
 import 'theme.dart';
 
@@ -18,6 +19,12 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   await Lang.load();
+  // Outfit and Karla are bundled (assets/fonts); show their licence.
+  LicenseRegistry.addLicense(() async* {
+    for (final family in ['Outfit', 'Karla']) {
+      yield LicenseEntryWithLineBreaks([family], await rootBundle.loadString('assets/fonts/OFL-$family.txt'));
+    }
+  });
   await Push.init();
   final firstRun = await Lang.needsChoice();
   final loggedIn = await Session.restore();
@@ -42,7 +49,7 @@ class Go {
 
   static void home() {
     AutoLock.locked = false;
-    _replaceAll(const HomeScreen());
+    _replaceAll(const HomeShell());
   }
 
   static void login() {

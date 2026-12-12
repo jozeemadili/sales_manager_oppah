@@ -41,6 +41,18 @@ class HardwareController extends Controller
         });
     }
 
+    /* ----------------------------------------------------------- home */
+
+    /** Home chart (?period=week|month|year) and today, with profit. */
+    public function dashboard(Request $request)
+    {
+        $report = new HardwareProfit();
+        $data = \App\Services\AppDashboard::build([fn ($from, $to) => $report->report($from, $to)], (string) $request->query('period', 'month'), true);
+        $data['debt'] = (float) HardwareSales::invoices()->where('amount_remained', '>', 0)->where('status', '!=', 'Expired')->sum('amount_remained');
+
+        return $data;
+    }
+
     /* ------------------------------------------------------------ products */
 
     public function products(Request $request)

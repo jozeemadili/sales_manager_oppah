@@ -8,6 +8,7 @@ import '../api.dart';
 import '../i18n.dart';
 import '../session.dart';
 import '../theme.dart';
+import '../widgets/avatar.dart';
 import '../widgets/common.dart';
 import '../widgets/skeleton.dart';
 
@@ -100,16 +101,37 @@ class Loader extends StatelessWidget {
   Widget build(BuildContext context) {
     if (loading) return const SkeletonList();
     if (error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.cloud_off, size: 54, color: OppahTheme.muted),
-            const SizedBox(height: 12),
-            Text(error!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16)),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: Text(tr('try_again'))),
-          ]),
+      final offline = error == tr('err_offline') || error == tr('err_slow');
+      return LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Container(
+                    width: 76,
+                    height: 76,
+                    decoration: BoxDecoration(color: OppahTheme.red.withValues(alpha: .10), shape: BoxShape.circle),
+                    child: Icon(offline ? Icons.wifi_off_rounded : Icons.cloud_off_rounded, size: 34, color: OppahTheme.red),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(tr('load_failed'), textAlign: TextAlign.center, style: OppahTheme.outfit(size: 18)),
+                  const SizedBox(height: 6),
+                  Text(error!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, color: OppahTheme.muted, height: 1.4)),
+                  const SizedBox(height: 20),
+                  OutlinedButton.icon(
+                    onPressed: onRetry,
+                    icon: const Icon(Icons.refresh),
+                    label: Text(tr('try_again')),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(150, 48), foregroundColor: OppahTheme.ink),
+                  ),
+                ]),
+              ),
+            ),
+          ),
         ),
       );
     }
@@ -117,24 +139,41 @@ class Loader extends StatelessWidget {
   }
 }
 
-/// Grey empty-state message.
+/// Empty state: an icon in a soft green circle, a title, a hint and, when
+/// given, one button that starts the next step.
 class EmptyNote extends StatelessWidget {
   final IconData icon;
   final String text;
   final String? hint;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
-  const EmptyNote(this.icon, this.text, {super.key, this.hint});
+  const EmptyNote(this.icon, this.text, {super.key, this.hint, this.actionLabel, this.onAction});
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
+        padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
         child: Column(children: [
-          Icon(icon, size: 56, color: OppahTheme.line),
-          const SizedBox(height: 12),
-          Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: OppahTheme.muted)),
+          Container(
+            width: 76,
+            height: 76,
+            decoration: const BoxDecoration(color: OppahTheme.greenSoft, shape: BoxShape.circle),
+            child: Icon(icon, size: 34, color: OppahTheme.green),
+          ),
+          const SizedBox(height: 16),
+          Text(text, textAlign: TextAlign.center, style: OppahTheme.outfit(size: 18)),
           if (hint != null) ...[
-            const SizedBox(height: 4),
-            Text(hint!, textAlign: TextAlign.center, style: const TextStyle(color: OppahTheme.muted)),
+            const SizedBox(height: 6),
+            Text(hint!, textAlign: TextAlign.center, style: const TextStyle(color: OppahTheme.muted, fontSize: 14.5, height: 1.4)),
+          ],
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: onAction,
+              icon: const Icon(Icons.add),
+              label: Text(actionLabel!),
+              style: FilledButton.styleFrom(minimumSize: const Size(170, 50)),
+            ),
           ],
         ]),
       );
@@ -264,12 +303,13 @@ class _ProductPickerState extends State<ProductPicker> {
     return ListTile(
       minTileHeight: 64,
       onTap: widget.onlyInStock ? () => Navigator.pop(context, p) : null,
-      title: Text('${p['name']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+      leading: InitialsAvatar('${p['name']}', size: 44),
+      title: Text('${p['name']}', style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700)),
       subtitle: Text(
         out ? tr('out_of_stock') : '${tr('in_stock')}: ${qtyText(stock)} ${p['unit'] ?? ''}',
         style: TextStyle(color: out ? OppahTheme.red : OppahTheme.muted, fontWeight: out ? FontWeight.w600 : FontWeight.w400),
       ),
-      trailing: Text('${tr('tsh')} ${money(p['price'])}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: OppahTheme.green)),
+      trailing: Text('${tr('tsh')} ${money(p['price'])}', style: OppahTheme.outfit(size: 16, weight: FontWeight.w600, color: OppahTheme.green)),
     );
   }
 }
@@ -281,17 +321,26 @@ class CartLineCard extends StatelessWidget {
   final VoidCallback onRemove;
   final bool priceEditable;
 
-  const CartLineCard({super.key, required this.line, required this.onChanged, required this.onRemove, this.priceEditable = true});
+  /// A row inside a shared card (Uza) instead of its own card.
+  final bool flat;
+
+  const CartLineCard({super.key, required this.line, required this.onChanged, required this.onRemove, this.priceEditable = true, this.flat = false});
 
   @override
   Widget build(BuildContext context) {
+    final body = _body(context);
+    return flat ? body : Card(child: body);
+  }
+
+  Widget _body(BuildContext context) {
     final over = line.qty > line.stock;
-    return Card(
-      child: Padding(
+    return Padding(
         padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Expanded(child: Text(line.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+            InitialsAvatar(line.name, size: 38),
+            const SizedBox(width: 10),
+            Expanded(child: Text(line.name, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700))),
             IconButton(onPressed: onRemove, icon: const Icon(Icons.close, color: OppahTheme.muted), tooltip: tr('remove')),
           ]),
           Row(children: [
@@ -315,7 +364,7 @@ class CartLineCard extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Text('× ${money(line.price)}${priceEditable ? '  ✎' : ''}',
                       style: TextStyle(color: line.discounted ? OppahTheme.yellowInk : (line.raised ? OppahTheme.green : OppahTheme.muted), fontWeight: FontWeight.w600)),
-                  Text('${tr('tsh')} ${money(line.total)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  Text('${tr('tsh')} ${money(line.total)}', style: OppahTheme.outfit(size: 18)),
                 ]),
               ),
             ),
@@ -326,7 +375,6 @@ class CartLineCard extends StatelessWidget {
           if (line.raised)
             Text('${tr('price_up')}: +${money(line.price - line.normalPrice)} × ${qtyText(line.qty)}', style: const TextStyle(color: OppahTheme.green, fontSize: 13)),
         ]),
-      ),
     );
   }
 

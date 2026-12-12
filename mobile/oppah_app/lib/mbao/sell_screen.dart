@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../api.dart';
 import '../i18n.dart';
 import '../session.dart';
 import '../theme.dart';
+import '../widgets/avatar.dart';
 import '../widgets/common.dart';
+import '../widgets/skeleton.dart';
 import 'shared.dart';
 
 /// Uza sasa: walk-in cash sale. Add items, enter money received, see the
@@ -22,9 +25,17 @@ class _SellScreenState extends State<SellScreen> {
   final _received = TextEditingController();
   String _uuid = Api.newUuid();
   bool _busy = false;
+  List<Map<String, dynamic>> _quick = []; // in-stock products for one-tap adding
+  bool _quickLoading = true;
 
   double get _total => _cart.fold(0, (sum, l) => sum + l.total);
   double get _got => parseMoney(_received.text);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadQuick();
+  }
 
   @override
   void dispose() {
@@ -32,9 +43,26 @@ class _SellScreenState extends State<SellScreen> {
     super.dispose();
   }
 
+  Future<void> _loadQuick() async {
+    try {
+      final res = await Session.api.get('$shopApi/products', {'q': ''});
+      final all = List<Map<String, dynamic>>.from(res['products'] ?? []);
+      if (mounted) setState(() => _quick = all.where((p) => (p['stock'] as num) > 0).take(12).toList());
+    } on ApiException catch (_) {
+      // Quick add is a shortcut; the search button still works.
+    } finally {
+      if (mounted) setState(() => _quickLoading = false);
+    }
+  }
+
   Future<void> _add() async {
     final p = await ProductPicker.open(context);
     if (p == null) return;
+    _addProduct(p);
+  }
+
+  void _addProduct(Map<String, dynamic> p) {
+    HapticFeedback.selectionClick();
     setState(() {
       final existing = _cart.where((l) => l.id == p['id']).firstOrNull;
       if (existing != null) {
@@ -88,6 +116,8 @@ class _SellScreenState extends State<SellScreen> {
         _received.clear();
         _uuid = Api.newUuid();
       });
+      HapticFeedback.mediumImpact();
+      _loadQuick(); // stock went down
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => CashReceiptScreen(receipt: receipt, justSold: true)));
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
@@ -115,16 +145,45 @@ class _SellScreenState extends State<SellScreen> {
         Expanded(
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 16), children: [
             if (locked) ...[NoteBar(tr('day_closed_note'), icon: Icons.lock_clock), const SizedBox(height: 12)],
-            if (_cart.isEmpty) EmptyNote(Icons.shopping_basket_outlined, tr('cart_empty'), hint: tr('cart_empty_hint')),
-            for (final line in _cart)
-              CartLineCard(line: line, onChanged: _changed, onRemove: () => setState(() { _cart.remove(line); _uuid = Api.newUuid(); })),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: locked ? null : _add,
-              icon: const Icon(Icons.add),
-              label: Text(tr('add_item')),
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-            ),
+            if (_cart.isEmpty) ...[
+              _searchButton(locked),
+              const SizedBox(height: 18),
+              if (_quickLoading)
+                _quickSkeleton()
+              else if (_quick.isEmpty)
+                EmptyNote(Icons.shopping_basket_outlined, tr('cart_empty'), hint: tr('cart_empty_hint'))
+              else ...[
+                Text(tr('qa_title'), style: OppahTheme.outfit(size: 17, weight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Text(tr('qa_hint'), style: const TextStyle(color: OppahTheme.muted, fontSize: 13.5)),
+                const SizedBox(height: 12),
+                _quickGrid(locked),
+              ],
+            ] else ...[
+              Card(
+                clipBehavior: Clip.antiAlias,
+                child: Column(children: [
+                  for (var i = 0; i < _cart.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    CartLineCard(
+                      line: _cart[i],
+                      flat: true,
+                      onChanged: _changed,
+                      onRemove: () {
+                        HapticFeedback.lightImpact();
+                        setState(() {
+                          _cart.removeAt(i);
+                          _uuid = Api.newUuid();
+                        });
+                      },
+                    ),
+                  ],
+                ]),
+              ),
+              const SizedBox(height: 12),
+              if (_quick.isNotEmpty) ...[_quickStrip(locked), const SizedBox(height: 10)],
+              _searchButton(locked),
+            ],
             if (_cart.isNotEmpty) ...[
               const SizedBox(height: 18),
               MoneyField(controller: _received, label: tr('received'), onChanged: (_) => setState(() {})),
@@ -157,6 +216,66 @@ class _SellScreenState extends State<SellScreen> {
     );
   }
 
+  Widget _searchButton(bool locked) => OutlinedButton.icon(
+        onPressed: locked ? null : _add,
+        icon: const Icon(Icons.search),
+        label: Text(tr('add_item')),
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), foregroundColor: OppahTheme.ink),
+      );
+
+  Widget _quickGrid(bool locked) => GridView.count(
+        crossAxisCount: 3,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: .9,
+        children: [for (final p in _quick) _QuickTile(product: p, onTap: locked ? null : () => _addProduct(p))],
+      );
+
+  Widget _quickSkeleton() => GridView.count(
+        crossAxisCount: 3,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: .9,
+        children: [
+          for (var i = 0; i < 6; i++)
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: OppahTheme.line)),
+              child: const Shimmer(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SkeletonBox(width: 40, height: 40, radius: 11),
+                  Spacer(),
+                  SkeletonBox(width: 70, height: 12),
+                  SizedBox(height: 6),
+                  SkeletonBox(width: 50, height: 11),
+                ]),
+              ),
+            ),
+        ],
+      );
+
+  /// While selling: one-tap chips above the search button.
+  Widget _quickStrip(bool locked) => SizedBox(
+        height: 44,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: _quick.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (context, i) {
+            final p = _quick[i];
+            return ActionChip(
+              avatar: InitialsAvatar('${p['name']}', size: 24),
+              label: Text('${p['name']}'),
+              onPressed: locked ? null : () => _addProduct(p),
+            );
+          },
+        ),
+      );
+
   /// Notes a customer is likely to hand over: next 1,000 / 5,000 / 10,000 above the total.
   List<double> _roundUps(double total) {
     final out = <double>{};
@@ -169,6 +288,44 @@ class _SellScreenState extends State<SellScreen> {
 }
 
 /// One cash sale receipt, with sharing on WhatsApp.
+/// One product in the quick-add grid: letters, name, price and stock left
+/// (red edge when only a few are left).
+class _QuickTile extends StatelessWidget {
+  final Map<String, dynamic> product;
+  final VoidCallback? onTap;
+
+  const _QuickTile({required this.product, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final stock = (product['stock'] as num).toDouble();
+    final low = stock <= 5;
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: low ? OppahTheme.red.withValues(alpha: .45) : OppahTheme.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            InitialsAvatar('${product['name']}', size: 40),
+            const Spacer(),
+            Text('${product['name']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.15)),
+            const SizedBox(height: 2),
+            Text(money(product['price']), style: OppahTheme.outfit(size: 14, weight: FontWeight.w600, color: OppahTheme.green)),
+            Text('${qtyText(stock)} ${tr('qa_left')}',
+                style: TextStyle(fontSize: 12, color: low ? OppahTheme.red : OppahTheme.muted, fontWeight: low ? FontWeight.w700 : FontWeight.w500)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 class CashReceiptScreen extends StatelessWidget {
   final Map<String, dynamic> receipt;
   final bool justSold;

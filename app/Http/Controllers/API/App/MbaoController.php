@@ -43,6 +43,18 @@ class MbaoController extends Controller
         });
     }
 
+    /* ----------------------------------------------------------- home */
+
+    /** Home chart (?period=week|month|year) and today; profit for admins only. */
+    public function dashboard(Request $request)
+    {
+        $report = new \App\Http\Controllers\Stock\ProfitReportController();
+        $data = \App\Services\AppDashboard::build([fn ($from, $to) => $report->report($from, $to)], (string) $request->query('period', 'month'), Auth::user()->hasFullAccess());
+        $data['debt'] = (float) Invoice::forCurrentStore()->where('amount_remained', '>', 0)->where('status', '!=', 'Expired')->sum('amount_remained');
+
+        return $data;
+    }
+
     /* ------------------------------------------------------------ products */
 
     public function products(Request $request)

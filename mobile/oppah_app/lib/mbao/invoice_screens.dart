@@ -11,6 +11,7 @@ import '../api.dart';
 import '../i18n.dart';
 import '../session.dart';
 import '../theme.dart';
+import '../widgets/avatar.dart';
 import '../widgets/common.dart';
 import 'customers_screen.dart';
 import 'shared.dart';
@@ -258,7 +259,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     final invoices = List<Map<String, dynamic>>.from(_data?['invoices'] ?? []);
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.customerName ?? tr('payment_title')),
+        title: Text(widget.customerName ?? tr('nav_invoices')),
         actions: [
           if (widget.customerId == null)
             IconButton(
@@ -272,6 +273,9 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             ),
         ],
       ),
+      floatingActionButton: widget.customerId == null
+          ? FloatingActionButton.extended(onPressed: _newInvoice, icon: const Icon(Icons.add), label: Text(tr('tile_invoice')))
+          : null,
       body: Column(children: [
         if (widget.customerId == null)
           Padding(
@@ -311,7 +315,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             onRetry: _load,
             child: RefreshIndicator(
               onRefresh: _load,
-              child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+              child: ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, widget.customerId == null ? 96 : 24), children: [
                 if (widget.customerId != null) _customerCard(),
                 if (_filter == 'unpaid' && widget.customerId == null)
                   Card(
@@ -321,8 +325,20 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                       child: Line(tr('total_owed'), '${tr('tsh')} ${money(_data?['total_remained'] ?? 0)}', bold: true, color: OppahTheme.red),
                     ),
                   ),
-                if (invoices.isEmpty) EmptyNote(Icons.receipt_long_outlined, tr('no_invoices')),
-                for (final inv in invoices) _card(inv),
+                if (invoices.isNotEmpty) const SizedBox(height: 4),
+                if (invoices.isEmpty)
+                  EmptyNote(Icons.receipt_long_outlined, tr('no_invoices'),
+                      hint: tr('inv_empty_hint'), actionLabel: widget.customerId == null ? tr('tile_invoice') : null, onAction: _newInvoice)
+                else
+                  Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(children: [
+                      for (var i = 0; i < invoices.length; i++) ...[
+                        if (i > 0) const Divider(height: 1, indent: 70),
+                        _card(invoices[i]),
+                      ],
+                    ]),
+                  ),
               ]),
             ),
           ),
@@ -363,32 +379,42 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     );
   }
 
+  Future<void> _newInvoice() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewInvoiceScreen()));
+    if (mounted) _load();
+  }
+
   Widget _card(Map<String, dynamic> inv) {
     final remained = (inv['remained'] as num).toDouble();
-    return Card(
-      child: InkWell(
-        onTap: () => _open(inv),
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Text('${inv['customer'] ?? '-'}', style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700))),
-              StatusPill('${inv['status']}'),
+    final customer = '${inv['customer'] ?? '-'}';
+    return InkWell(
+      onTap: () => _open(inv),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Row(children: [
+          InitialsAvatar(customer, size: 42, round: true),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text(customer, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+                const SizedBox(width: 8),
+                StatusPill('${inv['status']}'),
+              ]),
+              const SizedBox(height: 3),
+              Text('${inv['number']} · ${inv['date'] ?? ''}${(inv['age_days'] ?? 0) > 0 ? ' · ${inv['age_days']} ${tr('days_old')}' : ''}',
+                  style: const TextStyle(color: OppahTheme.muted, fontSize: 13)),
+              const SizedBox(height: 4),
+              Row(children: [
+                Expanded(child: Text('${tr('total')} ${money(inv['total'])}', style: const TextStyle(color: OppahTheme.muted, fontSize: 13.5))),
+                if (remained > 0)
+                  Text('${tr('remaining')} ${money(remained)}', style: OppahTheme.outfit(size: 15.5, color: OppahTheme.red))
+                else
+                  Text(tr('paid'), style: OppahTheme.outfit(size: 15, color: OppahTheme.green)),
+              ]),
             ]),
-            const SizedBox(height: 4),
-            Text('${inv['number']} · ${inv['date'] ?? ''}${(inv['age_days'] ?? 0) > 0 ? ' · ${inv['age_days']} ${tr('days_old')}' : ''}',
-                style: const TextStyle(color: OppahTheme.muted, fontSize: 13)),
-            const SizedBox(height: 8),
-            Row(children: [
-              Expanded(child: Text('${tr('total')} ${money(inv['total'])}', style: const TextStyle(color: OppahTheme.muted))),
-              if (remained > 0)
-                Text('${tr('remaining')} ${money(remained)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: OppahTheme.red))
-              else
-                Text(tr('paid'), style: const TextStyle(fontWeight: FontWeight.w800, color: OppahTheme.green)),
-            ]),
-          ]),
-        ),
+          ),
+        ]),
       ),
     );
   }
