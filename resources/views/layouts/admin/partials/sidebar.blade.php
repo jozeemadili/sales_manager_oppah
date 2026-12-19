@@ -139,6 +139,9 @@
                         <a class="nav-link menu-title {{(request()->is('v1/products/*')) ? 'active' : ''}}" href="javascript:void(0)"><i data-feather="grid"></i><span>Reports</span></a>
                         <ul class="nav-submenu menu-content" style="display: {{ (request()->is('v1/products/*')) ? 'block' : '' }};">
                         <li><a href="{{route('invoices')}}" class="{{routeActive('invoices')}}">  - Invoices</a></li>
+                        @if(Auth::user()->role == 'Mbao' || Auth::user()->hasFullAccess())
+                        <li><a href="{{route('excess-report')}}" class="{{routeActive('excess-report')}}">  - Excess (haujachukuliwa)</a></li>
+                        @endif
                         <li><a href="{{route('sales-report')}}" class="{{routeActive('sales-report')}}">  - Sales</a></li>
                           <li><a href="{{route('product-edited')}}" class="{{routeActive('product-edited')}}">  - Product Edited</a></li>
                         <li><a href="{{route('product-transfered')}}" class="{{routeActive('product-transfered')}}">  - Product Transfered</a></li>

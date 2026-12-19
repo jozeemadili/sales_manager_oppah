@@ -305,10 +305,15 @@ class _ProductPickerState extends State<ProductPicker> {
       onTap: widget.onlyInStock ? () => Navigator.pop(context, p) : null,
       leading: InitialsAvatar('${p['name']}', size: 44),
       title: Text('${p['name']}', style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700)),
-      subtitle: Text(
-        out ? tr('out_of_stock') : '${tr('in_stock')}: ${qtyText(stock)} ${p['unit'] ?? ''}',
-        style: TextStyle(color: out ? OppahTheme.red : OppahTheme.muted, fontWeight: out ? FontWeight.w600 : FontWeight.w400),
-      ),
+      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+          out ? tr('out_of_stock') : '${tr('in_stock')}: ${qtyText(stock)} ${p['unit'] ?? ''}',
+          style: TextStyle(color: out ? OppahTheme.red : OppahTheme.muted, fontWeight: out ? FontWeight.w600 : FontWeight.w400),
+        ),
+        // Sold and paid for, but the customer has not taken them (Excess).
+        if (((p['in_yard'] ?? 0) as num) > 0)
+          Text('+${qtyText(p['in_yard'] as num)} ${tr('in_yard_sold')}', style: const TextStyle(color: Color(0xFFB85C12), fontWeight: FontWeight.w600, fontSize: 13)),
+      ]),
       trailing: Text('${tr('tsh')} ${money(p['price'])}', style: OppahTheme.outfit(size: 16, weight: FontWeight.w600, color: OppahTheme.green)),
     );
   }

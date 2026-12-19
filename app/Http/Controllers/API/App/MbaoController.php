@@ -14,6 +14,7 @@ use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\Store;
+use App\Services\ExcessGoods;
 use App\Services\MbaoDay;
 use App\Services\MbaoSales;
 use Carbon\Carbon;
@@ -69,7 +70,9 @@ class MbaoController extends Controller
             ->limit(80)
             ->get();
 
-        return ['products' => $products->map(fn ($p) => $this->product($p))->all()];
+        $yard = ExcessGoods::yardQty($products->pluck('id'));
+
+        return ['products' => $products->map(fn ($p) => $this->product($p) + ['in_yard' => $yard[$p->id] ?? 0])->all()];
     }
 
     /* ----------------------------------------------------------- cash sale */
@@ -223,6 +226,7 @@ class MbaoController extends Controller
         $q = trim((string) $request->query('q', ''));
 
         $query = Invoice::forCurrentStore()->with('customer')
+            ->withCount(['invoice_items as goods_left' => fn ($w) => $w->where('qty_uncollected', '>', 0)])
             ->when($request->query('customer_id'), fn ($w, $id) => $w->where('customer_id', $id))
             ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->whereHas('customer', fn ($c) => $c->where('name', 'like', "%$q%"))
                 ->orWhere('id', (int) preg_replace('/\D/', '', $q))));
@@ -231,6 +235,7 @@ class MbaoController extends Controller
             'pending' => $query->where('status', 'Pending'),
             'today' => $query->whereBetween('invoice_date', [Carbon::today()->startOfDay(), Carbon::today()->endOfDay()]),
             'all' => $query,
+            'excess' => $query->whereIn('status', ExcessGoods::STATUSES)->whereHas('invoice_items', fn ($w) => $w->where('qty_uncollected', '>', 0)),
             default => $query->where('amount_remained', '>', 0)->where('status', '!=', 'Expired'),
         };
 
@@ -323,6 +328,37 @@ class MbaoController extends Controller
             'amount' => (float) $payment->amount_submitted,
             'date' => Carbon::parse($payment->date_payed)->format('d/m/Y H:i'),
         ]];
+    }
+
+    /**
+     * Excess: goods the customer has not taken yet. Either
+     * {items: [{item_id, qty_left}]} or {all_taken: true}.
+     */
+    public function invoiceGoods(Request $request, $id)
+    {
+        $this->ensureDayOpen();
+        $data = $request->validate([
+            'all_taken' => ['boolean'],
+            'items' => ['required_without:all_taken', 'array', 'max:100'],
+            'items.*.item_id' => ['required', 'integer'],
+            'items.*.qty_left' => ['required', 'numeric', 'min:0'],
+        ]);
+        Invoice::forCurrentStore()->findOrFail($id);
+
+        if ($data['all_taken'] ?? false) {
+            ExcessGoods::releaseAll(Auth::user(), $id);
+        } else {
+            $left = collect($data['items'])->mapWithKeys(fn ($i) => [(int) $i['item_id'] => (float) $i['qty_left']])->all();
+            ExcessGoods::set(Auth::user(), $id, $left);
+        }
+
+        return $this->invoiceShow($id);
+    }
+
+    /** Excess list of this store: every invoice with goods still in the yard. */
+    public function excess()
+    {
+        return ExcessGoods::outstanding([Store::currentId()]) + ExcessGoods::movesOn(Store::currentId());
     }
 
     /* ------------------------------------------------------ daily expenses */
@@ -445,6 +481,7 @@ class MbaoController extends Controller
             'expenses_by_type' => $figures['daily_by_type'],
             'banks' => $day->bankSuggestions(),
             'deposits' => $day->deposits(10),
+            'excess' => ExcessGoods::dayReport(Store::currentId()),
         ];
     }
 
@@ -611,6 +648,8 @@ class MbaoController extends Controller
             'paid' => (float) $i->amount_paid,
             'remained' => (float) $i->amount_remained,
             'age_days' => $i->invoice_date ? Carbon::parse($i->invoice_date)->startOfDay()->diffInDays(Carbon::today()) : null,
+            // Paid-for goods still in the yard (Excess).
+            'goods_left' => isset($i->goods_left) ? $i->goods_left > 0 : $i->invoice_items->contains(fn ($it) => $it->qty_uncollected > 0),
         ];
 
         if ($full) {
@@ -628,7 +667,11 @@ class MbaoController extends Controller
                 'qty' => (float) $it->qty,
                 'price' => (float) $it->price,
                 'total' => (float) $it->qty * (float) $it->price,
+                'item_id' => $it->id,
+                'qty_left' => (float) $it->qty_uncollected,
             ])->all();
+            $data['can_hold_goods'] = in_array($i->status, ExcessGoods::STATUSES, true);
+            $data['excess'] = ExcessGoods::forInvoice($i);
             $data['payments'] = $i->invoice_payment_details->sortByDesc('id')->map(fn ($p) => [
                 'receipt' => $p->receipt_number,
                 'amount' => (float) $p->amount_submitted,

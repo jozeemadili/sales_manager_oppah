@@ -6,6 +6,7 @@ import '../i18n.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'excess_screen.dart';
 import 'shared.dart';
 
 /// Funga siku: today's figures (the same numbers as the portal dashboard),
@@ -136,6 +137,7 @@ class _EndDayScreenState extends State<EndDayScreen> {
     final byType = List<Map<String, dynamic>>.from(_data!['expenses_by_type'] ?? []);
     final deposits = List<Map<String, dynamic>>.from(_data!['deposits'] ?? []);
     final cashierLocked = closed && _data!['can_reopen'] != true;
+    final excess = _data!['excess'] as Map?;
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -180,6 +182,24 @@ class _EndDayScreenState extends State<EndDayScreen> {
             ]),
           ),
         ),
+        if (excess != null) ...[
+          const SizedBox(height: 12),
+          InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () async {
+              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExcessScreen()));
+              if (mounted) _load();
+            },
+            child: ExcessTotals(Map<String, dynamic>.from(excess['outstanding'] ?? {})),
+          ),
+          if (List.from(excess['held'] ?? []).isNotEmpty || List.from(excess['released'] ?? []).isNotEmpty)
+            ExcessMoves(
+              held: List<Map<String, dynamic>>.from(excess['held'] ?? []),
+              released: List<Map<String, dynamic>>.from(excess['released'] ?? []),
+              heldValue: excess['held_value'],
+              releasedValue: excess['released_value'],
+            ),
+        ],
         const SizedBox(height: 14),
         BigButton(tr('deposit'), icon: Icons.account_balance, busy: _busy, onPressed: cashierLocked || left <= 0 ? null : _deposit),
         const SizedBox(height: 10),

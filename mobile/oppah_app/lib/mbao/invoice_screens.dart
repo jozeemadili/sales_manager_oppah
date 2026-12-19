@@ -14,6 +14,7 @@ import '../theme.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
 import 'customers_screen.dart';
+import 'excess_screen.dart';
 import 'shared.dart';
 
 Color statusColor(String status) => switch (status) {
@@ -42,6 +43,18 @@ class StatusPill extends StatelessWidget {
 /// WhatsApp), it can be changed, and Confirm on the invoice makes it a real
 /// invoice and takes the stock out (same as the portal).
 /// With [invoice] it edits that proforma instead.
+/// "Mzigo yadi": paid-for goods the customer has not taken yet.
+class GoodsLeftPill extends StatelessWidget {
+  const GoodsLeftPill({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(color: excessSoft, borderRadius: BorderRadius.circular(8)),
+        child: Text(tr('goods_left_pill'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: excessColor)),
+      );
+}
+
 class NewInvoiceScreen extends StatefulWidget {
   final Map<String, dynamic>? invoice;
 
@@ -294,7 +307,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
           child: Row(children: [
-            for (final f in ['unpaid', 'today', 'pending', 'all'])
+            for (final f in ['unpaid', 'today', 'pending', if (shopApi == 'mbao') 'excess', 'all'])
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoiceChip(
@@ -401,6 +414,10 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                 const SizedBox(width: 8),
                 StatusPill('${inv['status']}'),
               ]),
+              if (inv['goods_left'] == true) ...[
+                const SizedBox(height: 3),
+                const GoodsLeftPill(),
+              ],
               const SizedBox(height: 3),
               Text('${inv['number']} · ${inv['date'] ?? ''}${(inv['age_days'] ?? 0) > 0 ? ' · ${inv['age_days']} ${tr('days_old')}' : ''}',
                   style: const TextStyle(color: OppahTheme.muted, fontSize: 13)),
@@ -484,7 +501,90 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
       ),
     );
     if (yes != true) return;
-    await _post('$shopApi/invoices/${widget.invoiceId}/confirm', {});
+    final res = await _post('$shopApi/invoices/${widget.invoiceId}/confirm', {});
+    if (res != null) await _askCollected();
+  }
+
+  // Right after Confirm or a payment: did the customer take all the goods?
+  Future<void> _askCollected() async {
+    if (!mounted || _inv?['can_hold_goods'] != true || ((_inv?['excess']?['goods_value'] ?? 0) as num) > 0) return;
+    final all = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('goods_taken_q')),
+        content: Text(tr('goods_taken_hint')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('goods_taken_no'))),
+          FilledButton(onPressed: () => Navigator.pop(context, true), style: FilledButton.styleFrom(minimumSize: const Size(100, 48)), child: Text(tr('goods_taken_yes'))),
+        ],
+      ),
+    );
+    if (all == false) await _goods();
+  }
+
+  // Excess: how many of each line are still in the yard.
+  Future<void> _goods() async {
+    final items = List<Map<String, dynamic>>.from(_inv!['items'] ?? []);
+    final controllers = {for (final i in items) i['item_id'] as int: TextEditingController(text: qtyText((i['qty_left'] ?? 0) as num))};
+    final anyLeft = items.any((i) => ((i['qty_left'] ?? 0) as num) > 0);
+    final result = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (context) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(tr('goods_left_title'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(tr('goods_left_hint'), style: const TextStyle(color: OppahTheme.muted)),
+            const SizedBox(height: 12),
+            for (final i in items)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${i['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      Text('${tr('goods_bought')}: ${qtyText(i['qty'] as num)} ${i['unit'] ?? ''}', style: const TextStyle(color: OppahTheme.muted, fontSize: 13)),
+                    ]),
+                  ),
+                  SizedBox(
+                    width: 110,
+                    child: TextField(
+                      controller: controllers[i['item_id']],
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      textAlign: TextAlign.center,
+                      decoration: InputDecoration(labelText: tr('goods_in_yard'), isDense: true),
+                    ),
+                  ),
+                ]),
+              ),
+            const SizedBox(height: 8),
+            if (anyLeft) ...[
+              OutlinedButton.icon(
+                onPressed: () => Navigator.pop(context, {'all_taken': true}),
+                icon: const Icon(Icons.done_all, color: OppahTheme.green),
+                label: Text(tr('goods_all_taken')),
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              ),
+              const SizedBox(height: 10),
+            ],
+            BigButton(tr('save'), icon: Icons.check, onPressed: () {
+              Navigator.pop(context, {
+                'items': [
+                  for (final i in items) {'item_id': i['item_id'], 'qty_left': double.tryParse(controllers[i['item_id']]!.text.replaceAll(',', '.').trim()) ?? 0},
+                ],
+              });
+            }),
+          ]),
+        ),
+      ),
+    );
+    if (result == null) return;
+    final res = await _post('$shopApi/invoices/${widget.invoiceId}/goods', result);
+    if (res != null && mounted) toast(context, tr(result['all_taken'] == true ? 'goods_all_taken_ok' : 'goods_saved'));
   }
 
   bool _sharing = false;
@@ -565,7 +665,10 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
       return;
     }
     final res = await _post('$shopApi/invoices/${widget.invoiceId}/pay', {'uuid': uuid, 'amount': amount});
-    if (res != null && mounted) toast(context, tr('payment_saved'));
+    if (res != null && mounted) {
+      toast(context, tr('payment_saved'));
+      await _askCollected();
+    }
   }
 
   Future<Map<String, dynamic>?> _post(String path, Map<String, dynamic> body) async {
@@ -625,6 +728,8 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
     final items = List<Map<String, dynamic>>.from(inv['items'] ?? []);
     final payments = List<Map<String, dynamic>>.from(inv['payments'] ?? []);
     final locked = dayLocked;
+    final excess = Map<String, dynamic>.from(inv['excess'] ?? {});
+    final goodsValue = ((excess['goods_value'] ?? 0) as num).toDouble();
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -661,6 +766,29 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
           BigButton(tr('confirm_invoice'), icon: Icons.local_shipping_outlined, busy: _busy, onPressed: locked ? null : _confirm),
         ] else if (remained > 0)
           BigButton(tr('take_payment'), icon: Icons.payments_outlined, busy: _busy, onPressed: locked ? null : _pay),
+        if (inv['can_hold_goods'] == true) ...[
+          if (goodsValue > 0) ...[
+            const SizedBox(height: 10),
+            Card(
+              color: excessSoft,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Column(children: [
+                  Line(tr('goods_left_title'), money(goodsValue), bold: true, color: excessColor,
+                      hint: List<Map<String, dynamic>>.from(excess['lines'] ?? []).map((l) => '${l['name']} × ${qtyText(l['qty'] as num)}').join(', ')),
+                  Line(tr('excess_money'), money(excess['money'] ?? 0), color: excessColor, hint: tr('excess_money_hint')),
+                ]),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: locked || _busy ? null : _goods,
+            icon: const Icon(Icons.inventory_2_outlined, color: excessColor),
+            label: Text(tr(goodsValue > 0 ? 'goods_release' : 'goods_left_title')),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+          ),
+        ],
         const SizedBox(height: 10),
         Row(children: [
           Expanded(
@@ -687,7 +815,10 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Column(children: [
-              for (final i in items) Line('${i['name']}', money(i['total']), hint: '${qtyText(i['qty'] as num)} × ${money(i['price'])}'),
+              for (final i in items)
+                Line('${i['name']}', money(i['total']),
+                    hint: '${qtyText(i['qty'] as num)} × ${money(i['price'])}'
+                        '${((i['qty_left'] ?? 0) as num) > 0 ? ' · ${qtyText(i['qty_left'] as num)} ${tr('goods_in_yard').toLowerCase()}' : ''}'),
             ]),
           ),
         ),

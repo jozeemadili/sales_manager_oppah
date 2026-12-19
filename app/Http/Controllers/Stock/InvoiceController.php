@@ -142,6 +142,7 @@ class InvoiceController extends Controller
         $InvoiceItem=InvoiceItem::find($request->item_id);
         $InvoiceItem->qty =  $InvoiceItem->qty - $request->qty_to_return; 
         $InvoiceItem->save();
+        \App\Services\ExcessGoods::clampItem($InvoiceItem, auth()->user());
 
         // $InvoiceItem=InvoiceItem::find($request->item_id);
         $editedProduct = new EditedProduct();
@@ -170,6 +171,45 @@ class InvoiceController extends Controller
         return redirect()->back()->with('success', 'Removed successful.');
           
     }
+    /** Excess: goods still in the yard on a confirmed invoice (see App\Services\ExcessGoods). */
+    public function invoiceGoods(Request $request)
+    {
+        $data = $request->validate([
+            'invoice_id' => ['required', 'integer'],
+            'all_taken' => ['nullable'],
+            'left' => ['nullable', 'array'],
+            'left.*' => ['numeric', 'min:0'],
+        ]);
+
+        if ($request->boolean('all_taken')) {
+            \App\Services\ExcessGoods::releaseAll(auth()->user(), $data['invoice_id']);
+            $message = 'Mzigo wote umetolewa kwa mteja. / All goods collected.';
+        } else {
+            \App\Services\ExcessGoods::set(auth()->user(), $data['invoice_id'], $data['left'] ?? []);
+            $message = 'Mzigo umehifadhiwa. / Goods in the yard saved.';
+        }
+
+        return redirect()->back()->with('success', $message);
+    }
+
+    /** Excess report: every invoice with paid-for goods still in the yard. */
+    public function excessReport(Request $request)
+    {
+        $user = auth()->user();
+        abort_unless($user->role === 'Mbao' || $user->hasFullAccess(), 403);
+
+        $stores = $user->hasFullAccess() ? \App\Models\Store::orderBy('name')->get(['id', 'name']) : collect();
+        $storeId = $user->hasFullAccess() ? $request->query('store') : (\App\Models\Store::currentId() ?? -1);
+        $storeIds = $storeId ? [(int) $storeId] : null;
+
+        return view('admin.sales_management.excess-report', [
+            'excess' => \App\Services\ExcessGoods::outstanding($storeIds),
+            'today' => \App\Services\ExcessGoods::movesOn($storeId ? (int) $storeId : null),
+            'stores' => $stores,
+            'storeId' => $storeId,
+        ]);
+    }
+
     public function EdititemInvoiceQty(Request $request)
 {
     // 1️⃣ Validate request
@@ -192,6 +232,7 @@ class InvoiceController extends Controller
     $InvoiceItem = InvoiceItem::find($request->item_id);
     $InvoiceItem->qty = $request->new_qty;
     $InvoiceItem->save();
+    \App\Services\ExcessGoods::clampItem($InvoiceItem, auth()->user());
 
     // 4️⃣ Fetch related invoice
     $invoice = $InvoiceItem->invoice;

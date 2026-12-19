@@ -85,6 +85,7 @@
 								</tr>
 							</thead>
 							<tbody>
+                                @php $yardQty = $yardQty ?? \App\Services\ExcessGoods::yardQty(collect($Branch->items())->pluck('id')); @endphp
                                 @foreach($Branch as $user)
 			<tr>
 									<th scope="row">{{$loop->index + 1}}.</th>
@@ -93,7 +94,7 @@
                                     <td><a href=""><small>{{strtoupper($user->Store->name)}}</small></a></td>
                                     <td>{{$user->barcode}}</td>
                                     <td>{{number_format($user->qty, 2)}}</td>
-                                    <td>{{number_format($user->qty_remained, 2)}}</td>
+                                    <td>{{number_format($user->qty_remained, 2)}}@if(($yardQty[$user->id] ?? 0) > 0)<br><span class="badge bg-warning text-dark" title="Imeuzwa na kulipiwa, mteja hajachukua (Excess)">+{{ (float) $yardQty[$user->id] }} iko yadi</span>@endif</td>
                                     @if(Auth::user()->hasFullAccess())
                                     <td>{{number_format($user->purchasing_price, 2)}}</td>
                                     @endif
@@ -354,6 +355,9 @@
                                 <label class="col-form-label">Stock in store now (count) <small class="text-muted">Idadi iliyopo stoo</small></label>
                                 <input class="form-control" type="number" step="any" min="0" required name="stock" value="{{ (float) $user->qty_remained }}">
                                 <i>System has: <b>{{ (float) $user->qty_remained }} {{ $user->unit_of_measuer }}</b>. Change it only if your count is different.</i>
+                                @if(($yardQty[$user->id] ?? 0) > 0)
+                                <br><i class="text-warning">Usihesabu <b>{{ (float) $yardQty[$user->id] }}</b> zilizouzwa ambazo mteja hajachukua (Excess). / Do not count {{ (float) $yardQty[$user->id] }} sold pieces still in the yard.</i>
+                                @endif
                             </div>
                         </div>
                     </div>

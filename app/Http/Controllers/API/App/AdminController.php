@@ -47,6 +47,12 @@ class AdminController extends Controller
         return (new OwnerOverview())->overview($from, $to);
     }
 
+    /** Excess: paid-for goods still in the yard, every Mbao store. */
+    public function excess()
+    {
+        return \App\Services\ExcessGoods::outstanding();
+    }
+
     /** Owner home chart (?period=week|month|year): Mbao (every store) + Hardware. */
     public function dashboard(Request $request)
     {

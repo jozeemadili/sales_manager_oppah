@@ -560,6 +560,12 @@
                         <tr class="table-success fw-bold"><th>Balance (Today)</th><td class="text-end">{{ $f($p['balance_today']) }}</td><th>Deposited to bank</th><td class="text-end">{{ $f($p['deposited_today']) }} <small class="text-muted">({{ count($p['deposits']) }} deposit(s))</small></td></tr>
                     </table>
 
+                    @if(!empty($p['excess']))
+                    <div class="border rounded p-2 mb-3 border-warning">
+                        @include('admin.sales_management.partials.excess-goods', ['excess' => $p['excess'], 'tableClass' => 'table table-sm mb-2'])
+                    </div>
+                    @endif
+
                     @if($p['left_to_deposit'] > 0)
                     <div class="alert alert-danger py-2">
                         <strong>{{ $f($p['left_to_deposit']) }} TZS</strong> of today's balance has not been deposited to the bank. You can still end the day; the report will show it as not deposited.

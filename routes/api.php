@@ -56,6 +56,8 @@ Route::prefix('app/v1')->group(function () {
             Route::post('invoices/{id}/items', 'updateInvoice')->whereNumber('id');
             Route::post('invoices/{id}/confirm', 'confirmInvoice')->whereNumber('id');
             Route::post('invoices/{id}/pay', 'payInvoice')->whereNumber('id');
+            Route::post('invoices/{id}/goods', 'invoiceGoods')->whereNumber('id');
+            Route::get('excess', 'excess');
             Route::get('expenses', 'expenses');
             Route::post('expenses', 'addExpense');
             Route::post('expenses/types', 'addExpenseType');
@@ -93,6 +95,7 @@ Route::prefix('app/v1')->group(function () {
         // Phase 4: owner (admin) 360° view
         Route::prefix('admin')->controller(\App\Http\Controllers\API\App\AdminController::class)->group(function () {
             Route::get('overview', 'overview');
+            Route::get('excess', 'excess');
             Route::get('dashboard', 'dashboard');
             Route::get('stores', 'stores');
             Route::get('stores/today', 'storesToday');

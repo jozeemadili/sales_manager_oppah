@@ -282,6 +282,20 @@
                         </div>
 <br/>
 
+                        @php $excessInfo = \App\Services\ExcessGoods::forInvoice($quotation); @endphp
+                        @if(in_array($quotation->status, \App\Services\ExcessGoods::STATUSES, true))
+                        <div class="d-flex align-items-center flex-wrap gap-2 mb-2 p-2 rounded {{ $excessInfo['goods_value'] > 0 ? 'border border-warning bg-light' : '' }}">
+                            @if($excessInfo['goods_value'] > 0)
+                                <span class="badge bg-warning text-dark">Excess</span>
+                                <span>Mzigo haujachukuliwa: <strong>{{ number_format($excessInfo['goods_value'], 2) }} TZS</strong>
+                                    &middot; pesa iliyoshikiliwa: <strong>{{ number_format($excessInfo['money'], 2) }} TZS</strong></span>
+                            @endif
+                            <button type="button" class="btn btn-outline-warning btn-xs ms-auto" data-bs-toggle="modal" data-bs-target="#goodsModal">
+                                <i class="icofont icofont-truck-loaded"></i> {{ $excessInfo['goods_value'] > 0 ? 'Toa mzigo / Badili' : 'Mzigo haujachukuliwa' }}
+                            </button>
+                        </div>
+                        @endif
+
                         <table border="1" cellspacing="0" cellpadding="0">
                         <thead >
                             <tr>
@@ -316,7 +330,7 @@
                 <td>{{$loop->index + 1}}.</td>
                 <td>{{ $item->Product->product_name}}</td>
                 <td>{{$item->Product->barcode}}</td> 
-                <td>{{ $item->qty }}</td>
+                <td>{{ $item->qty }}@if($item->qty_uncollected > 0)<br><span class="badge bg-warning text-dark">{{ rtrim(rtrim(number_format($item->qty_uncollected, 2), '0'), '.') }} haijachukuliwa</span>@endif</td>
                 <td>{{ number_format($item->price, 2) }} TZS</td> 
                 <td>{{ number_format($subTotal, 2) }} TZS</td>
                 <td>
@@ -402,6 +416,44 @@
   @endpush
 @endsection
 
+@if(in_array($quotation->status, \App\Services\ExcessGoods::STATUSES, true))
+<div class="modal fade" id="goodsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title">Mzigo haujachukuliwa (Excess) &mdash; OP000{{ $quotation->id }}/025</h5>
+                <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" action="{{ route('invoice-goods') }}">
+                @csrf
+                <input type="hidden" name="invoice_id" value="{{ $quotation->id }}">
+                <div class="modal-body">
+                    <p class="text-muted mb-2">Andika kiasi ambacho bado kiko yadi (mteja hajachukua). Weka 0 akichukua chote. / Enter how many are still in the yard; 0 when collected.</p>
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Product</th><th class="text-end">Bought</th><th style="width: 180px;">Still in the yard</th></tr></thead>
+                        <tbody>
+                        @foreach($quotation->invoice_items as $item)
+                            <tr>
+                                <td>{{ optional($item->Product)->product_name }}</td>
+                                <td class="text-end">{{ (float) $item->qty }}</td>
+                                <td><input class="form-control form-control-sm" type="number" step="0.01" min="0" max="{{ (float) $item->qty }}" name="left[{{ $item->id }}]" value="{{ (float) $item->qty_uncollected }}" required></td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Close</button>
+                    @if($excessInfo['goods_value'] > 0)
+                    <button class="btn btn-success" type="submit" name="all_taken" value="1" onclick="return confirm('Mteja amechukua mzigo wote uliobaki?')">Amechukua wote</button>
+                    @endif
+                    <button class="btn btn-warning" type="submit">Hifadhi / Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endif
 @foreach($quotation->invoice_items as $item)
 <div class="modal fade" id="editqtyModal{{$item->id}}" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">

@@ -98,6 +98,10 @@
         </tr></table>
     </div>
 
+    @if(!empty($s['excess']))
+    @include('admin.sales_management.partials.excess-goods', ['excess' => $s['excess'], 'tableClass' => 't', 'titleTag' => 'h2'])
+    @endif
+
     {{-- Invoice lists (same as the dashboard click-through lists) --}}
     @foreach([
         'generated_today' => 'Total Generated Amount (Today)',

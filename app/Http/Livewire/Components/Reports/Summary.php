@@ -407,6 +407,8 @@ class Summary extends Component
             'daily_by_type' => $this->dailyBreakdown,
             'daily_entries' => $dailyEntries,
             'deposits' => $deposits,
+            // Paid-for goods still in the yard.
+            'excess' => \App\Services\ExcessGoods::dayReport($this->storeId === 'all' ? null : $this->storeId),
         ];
     }
 

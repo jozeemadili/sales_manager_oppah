@@ -21,6 +21,7 @@ import '../mbao/shared.dart';
 import '../push.dart';
 import '../session.dart';
 import '../theme.dart';
+import '../mbao/excess_screen.dart';
 import '../tiles.dart';
 import 'coming_soon_screen.dart';
 import 'dashboard_screen.dart';
@@ -156,6 +157,8 @@ class _HomeShellState extends State<HomeShell> {
         return const TopProductsScreen();
       case 'sales_today':
         return const CashSalesTodayScreen();
+      case 'excess':
+        return ExcessScreen(admin: _admin);
     }
     if (_admin) {
       switch (key) {

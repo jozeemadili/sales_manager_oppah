@@ -296,6 +296,9 @@ Route::group(['prefix' => 'v1/','middleware' => ['auth']], function()
     Route::post('current-store', [PortalUsersController::class, 'switchStore'])->name('switch-store');
     Route::post('remove/item/from/invoice', [InvoiceController::class, 'removeItemFromInvoice'])->name('remove-item-from-invoice');
     Route::post('edit/item/invoice/qty', [InvoiceController::class, 'EdititemInvoiceQty'])->name('edit-item-invoice-qty');
+    // Excess: paid-for goods the customer has not collected yet
+    Route::post('invoice/goods', [InvoiceController::class, 'invoiceGoods'])->name('invoice-goods');
+    Route::get('reports/excess', [InvoiceController::class, 'excessReport'])->name('excess-report');
     Route::post('edit/dates/invoice/hotel', [InvoiceController::class, 'EditDateInvoiceHotel'])->name('edit-dates-invoice-hotel');
     Route::post('edit/hotel/invoice/price', [InvoiceController::class, 'EdititemInvoiceHotel'])->name('edit-hotel-invoice-price');
     

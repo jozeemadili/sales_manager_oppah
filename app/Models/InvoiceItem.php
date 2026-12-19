@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $invoice_id
  * @property int $product_id
  * @property float $qty
+ * @property float $qty_uncollected  still in the yard, not yet taken by the customer
  * @property float $price
  * @property string $status
  * @property string|null $discount
@@ -42,6 +43,7 @@ class InvoiceItem extends Model
 		'invoice_id' => 'int',
 		'product_id' => 'int',
 		'qty' => 'float',
+		'qty_uncollected' => 'float',
 		'price' => 'float',
 		'discounte_by' => 'int'
 	];
@@ -56,6 +58,7 @@ class InvoiceItem extends Model
 		'invoice_id',
 		'product_id',
 		'qty',
+		'qty_uncollected',
 		'price',
 		'status',
 		'discount',
