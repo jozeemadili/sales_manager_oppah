@@ -88,8 +88,9 @@
         </ul>
 
         <h6 class="text-success mt-3">
-            <strong>Total {{ ['logistics' => 'Logistics', 'mbao' => 'Mbao', 'all' => 'All'][$type] }} Deposits{{ request()->anyFilled(['from', 'to', 'bank', 'account']) ? ' (filtered)' : '' }}:</strong>
+            <strong>Total {{ ['logistics' => 'Logistics', 'mbao' => 'Mbao', 'all' => 'All'][$type] }} Deposits{{ request()->anyFilled(['driver', 'month', 'from', 'to', 'bank', 'account']) ? ' (filtered)' : '' }}:</strong>
             {{ number_format($totalDeposits, 2) }}
+            <small class="text-muted">({{ $deposits->total() }} deposits)</small>
         </h6>
         @if($type === 'mbao')
             <small class="text-muted d-block">Mbao deposits are recorded from the Mbao dashboard (Balance card &rarr; Bank deposit).</small>
@@ -97,13 +98,32 @@
 
         <form method="GET" action="{{ route('bank-deposit') }}" class="row g-2 align-items-end mt-2">
             <input type="hidden" name="type" value="{{ $type }}">
-            <div class="col-md-2">
-                <label class="small mb-0">From</label>
-                <input type="date" name="from" class="form-control" value="{{ request('from') }}">
+            <div class="col-md-3">
+                <label class="small mb-0">Driver / Source</label>
+                <input type="text" name="driver" class="form-control" list="depositDrivers" autocomplete="off" placeholder="All drivers" value="{{ request('driver') }}">
+                <datalist id="depositDrivers">
+                    @foreach($drivers as $name)
+                        <option value="{{ $name }}"></option>
+                    @endforeach
+                </datalist>
             </div>
-            <div class="col-md-2">
+            <div class="col-md-3">
+                <label class="small mb-0">Month</label>
+                {{-- A list, not type="month": Safari has no month picker. A month replaces From/To and the other way round. --}}
+                <select name="month" class="form-control" onchange="if (this.value) { this.form.from.value = ''; this.form.to.value = ''; }">
+                    <option value="">All months</option>
+                    @foreach($months as $m)
+                        <option value="{{ $m }}" @selected($month === $m)>{{ \Carbon\Carbon::createFromFormat('Y-m-d', $m.'-01')->format('F Y') }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="small mb-0">From</label>
+                <input type="date" name="from" class="form-control" onchange="if (this.value) this.form.month.value = ''" value="{{ request('from') }}">
+            </div>
+            <div class="col-md-3">
                 <label class="small mb-0">To</label>
-                <input type="date" name="to" class="form-control" value="{{ request('to') }}">
+                <input type="date" name="to" class="form-control" onchange="if (this.value) this.form.month.value = ''" value="{{ request('to') }}">
             </div>
             <div class="col-md-3">
                 <label class="small mb-0">Bank</label>
@@ -197,6 +217,9 @@
 
             </tr>
         @endforeach
+        @if($deposits->isEmpty())
+            <tr><td colspan="10" class="text-center text-muted py-4">No deposits found.</td></tr>
+        @endif
         </tbody>
     </table>
 
@@ -235,7 +258,7 @@
 
                         <div class="col-md-6 mb-3">
                             <label>Deposit Origin</label>
-                            <input type="text" name="deposit_origin" class="form-control">
+                            <input type="text" name="deposit_origin" class="form-control" list="depositDrivers" autocomplete="off" placeholder="Driver's name">
                         </div>
                         <div class="col-md-6 mb-3">
                             <label>Deposited Date</label>

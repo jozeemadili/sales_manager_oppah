@@ -127,9 +127,17 @@ class LogisticsController extends Controller
         // (deposits made from the Mbao dashboard) or All.
         $type = in_array($request->input('type'), ['logistics', 'mbao', 'all'], true) ? $request->input('type') : 'logistics';
 
-        // Filters: deposit date range, bank and account (dropdowns from the
-        // distinct values in the table; bank names compared case-insensitively).
+        // Filters: driver, month, deposit date range, bank and account (lists from
+        // the distinct values in the table; bank names compared case-insensitively).
+        // The driver's name is typed by hand in deposit_origin, so part of the
+        // name is enough ("Mussa" also finds "Mussa nyamba").
+        $driver = trim((string) $request->input('driver'));
+        $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $request->input('month')) ? $request->input('month') : null;
+        $monthStart = $month ? Carbon::createFromFormat('Y-m-d', $month.'-01')->startOfDay() : null;
+
         $filtered = BankDeposist::query()
+            ->when($driver !== '', fn ($q) => $q->where('deposit_origin', 'like', '%'.addcslashes($driver, '%_\\').'%'))
+            ->when($monthStart, fn ($q) => $q->whereBetween('deposited_date', [$monthStart, $monthStart->copy()->endOfMonth()]))
             ->when($request->filled('from'), fn ($q) => $q->where('deposited_date', '>=', Carbon::parse($request->from)->startOfDay()))
             ->when($request->filled('to'), fn ($q) => $q->where('deposited_date', '<=', Carbon::parse($request->to)->endOfDay()))
             ->when($request->filled('bank'), fn ($q) => $q->whereRaw('UPPER(TRIM(bank_name)) = ?', [strtoupper(trim($request->bank))]))
@@ -153,12 +161,23 @@ class LogisticsController extends Controller
         $accounts = BankDeposist::whereNotNull('account_number')->where('account_number', '!=', '')
             ->when($request->filled('bank'), fn ($q) => $q->whereRaw('UPPER(TRIM(bank_name)) = ?', [strtoupper(trim($request->bank))]))
             ->distinct()->orderBy('account_number')->pluck('account_number');
+        // Names already used on logistics deposits, once each whatever the case.
+        $drivers = BankDeposist::logistics()->where('deposit_origin', '!=', '')
+            ->distinct()->pluck('deposit_origin')
+            ->map(fn ($name) => trim($name))->filter()
+            ->unique(fn ($name) => mb_strtolower($name))
+            ->sortBy(fn ($name) => mb_strtolower($name))->values();
+        $months = BankDeposist::whereNotNull('deposited_date')
+            ->selectRaw("DISTINCT DATE_FORMAT(deposited_date, '%Y-%m') as month")->orderByDesc('month')->pluck('month');
 
         return view('admin.sales_management.bank-deposot-preview', [
             'deposits' => $deposits,
             'totalDeposits' => $totalDeposits,
             'banks' => $banks,
             'accounts' => $accounts,
+            'drivers' => $drivers,
+            'months' => $months,
+            'month' => $month,
             'type' => $type,
             'typeTotals' => $typeTotals,
         ]);
