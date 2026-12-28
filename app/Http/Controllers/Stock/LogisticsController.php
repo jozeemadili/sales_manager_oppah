@@ -129,14 +129,16 @@ class LogisticsController extends Controller
 
         // Filters: driver, month, deposit date range, bank and account (lists from
         // the distinct values in the table; bank names compared case-insensitively).
-        // The driver's name is typed by hand in deposit_origin, so part of the
-        // name is enough ("Mussa" also finds "Mussa nyamba").
-        $driver = trim((string) $request->input('driver'));
+        // The driver's name is typed by hand in deposit_origin, so one driver has
+        // several spellings: any number of names can be picked together.
+        $picked = collect((array) $request->input('drivers'))
+            ->filter(fn ($name) => is_string($name))
+            ->map(fn ($name) => mb_strtolower(trim($name)))->filter()->unique()->values();
         $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $request->input('month')) ? $request->input('month') : null;
         $monthStart = $month ? Carbon::createFromFormat('Y-m-d', $month.'-01')->startOfDay() : null;
 
         $filtered = BankDeposist::query()
-            ->when($driver !== '', fn ($q) => $q->where('deposit_origin', 'like', '%'.addcslashes($driver, '%_\\').'%'))
+            ->when($picked->isNotEmpty(), fn ($q) => $q->whereIn(DB::raw('LOWER(TRIM(deposit_origin))'), $picked->all()))
             ->when($monthStart, fn ($q) => $q->whereBetween('deposited_date', [$monthStart, $monthStart->copy()->endOfMonth()]))
             ->when($request->filled('from'), fn ($q) => $q->where('deposited_date', '>=', Carbon::parse($request->from)->startOfDay()))
             ->when($request->filled('to'), fn ($q) => $q->where('deposited_date', '<=', Carbon::parse($request->to)->endOfDay()))
@@ -176,6 +178,7 @@ class LogisticsController extends Controller
             'banks' => $banks,
             'accounts' => $accounts,
             'drivers' => $drivers,
+            'picked' => $picked->all(),
             'months' => $months,
             'month' => $month,
             'type' => $type,

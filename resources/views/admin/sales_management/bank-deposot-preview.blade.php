@@ -31,6 +31,19 @@
         font-size: 10px;
         border: none;
     }
+    /* The theme clips cards on small screens; the names list must hang out. */
+    .page-wrapper .page-body-wrapper .card.deposits-card { overflow: visible; }
+    .driver-pick { position: relative; }
+    .driver-pick-menu {
+        position: absolute; top: 100%; left: 0; z-index: 1050;
+        width: 100%; min-width: 260px; margin-top: 4px; padding: 10px;
+        background: #fff; border: 1px solid #ddd; border-radius: 6px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, .15);
+    }
+    .driver-pick-list { max-height: 260px; overflow-y: auto; }
+    .driver-pick-list label { display: flex; gap: 8px; align-items: center; margin: 0; padding: 6px 4px; cursor: pointer; }
+    .driver-pick-list label:hover { background: #f3f6f9; }
+    .driver-pick [hidden] { display: none !important; }
 </style>
 @endpush
 
@@ -72,7 +85,7 @@
 </div>
 @endif
 
-<div class="card">
+<div class="card deposits-card">
     <div class="card-header">
         <h5>Bank Deposits</h5>
 
@@ -88,7 +101,7 @@
         </ul>
 
         <h6 class="text-success mt-3">
-            <strong>Total {{ ['logistics' => 'Logistics', 'mbao' => 'Mbao', 'all' => 'All'][$type] }} Deposits{{ request()->anyFilled(['driver', 'month', 'from', 'to', 'bank', 'account']) ? ' (filtered)' : '' }}:</strong>
+            <strong>Total {{ ['logistics' => 'Logistics', 'mbao' => 'Mbao', 'all' => 'All'][$type] }} Deposits{{ request()->anyFilled(['drivers', 'month', 'from', 'to', 'bank', 'account']) ? ' (filtered)' : '' }}:</strong>
             {{ number_format($totalDeposits, 2) }}
             <small class="text-muted">({{ $deposits->total() }} deposits)</small>
         </h6>
@@ -100,7 +113,27 @@
             <input type="hidden" name="type" value="{{ $type }}">
             <div class="col-md-3">
                 <label class="small mb-0">Driver / Source</label>
-                <input type="text" name="driver" class="form-control" list="depositDrivers" autocomplete="off" placeholder="All drivers" value="{{ request('driver') }}">
+                <div class="driver-pick" id="driverPick">
+                    <button type="button" class="form-control text-start text-truncate" id="driverPickBtn" aria-expanded="false">All drivers</button>
+                    <div class="driver-pick-menu" hidden>
+                        <input type="search" class="form-control form-control-sm" id="driverPickSearch" placeholder="Search name / Tafuta jina" autocomplete="off">
+                        <div class="d-flex justify-content-between my-2">
+                            <a href="#" class="small" id="driverPickAll">Select all shown</a>
+                            <a href="#" class="small text-danger" id="driverPickNone">Clear</a>
+                        </div>
+                        <div class="driver-pick-list">
+                            @foreach($drivers as $name)
+                                <label>
+                                    <input type="checkbox" name="drivers[]" value="{{ $name }}" @checked(in_array(mb_strtolower($name), $picked, true))>
+                                    <span>{{ $name }}</span>
+                                </label>
+                            @endforeach
+                            <div class="small text-muted p-2" id="driverPickEmpty" hidden>No name found.</div>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm w-100 mt-2">Filter</button>
+                    </div>
+                </div>
+                {{-- Name suggestions for the New Logistics Deposit form. --}}
                 <datalist id="depositDrivers">
                     @foreach($drivers as $name)
                         <option value="{{ $name }}"></option>
@@ -296,6 +329,50 @@
 
 @push('scripts')
 <script>
+// Driver filter: search the names and tick one or more spellings.
+(function () {
+    const box = document.getElementById('driverPick');
+    const btn = document.getElementById('driverPickBtn');
+    const menu = box.querySelector('.driver-pick-menu');
+    const search = document.getElementById('driverPickSearch');
+    const empty = document.getElementById('driverPickEmpty');
+    const rows = Array.from(box.querySelectorAll('.driver-pick-list label'));
+    const tick = row => row.querySelector('input');
+
+    function label() {
+        const names = rows.filter(r => tick(r).checked).map(r => tick(r).value);
+        btn.textContent = !names.length ? 'All drivers' : (names.length > 2 ? names.length + ' names selected' : names.join(', '));
+        btn.title = names.join(', ');
+    }
+    function find() {
+        const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+        rows.forEach(r => { r.hidden = !words.every(w => tick(r).value.toLowerCase().includes(w)); });
+        empty.hidden = rows.some(r => !r.hidden);
+    }
+    function open(show) {
+        menu.hidden = !show;
+        btn.setAttribute('aria-expanded', show);
+        if (show) { search.value = ''; find(); search.focus(); }
+    }
+
+    btn.addEventListener('click', () => open(menu.hidden));
+    document.addEventListener('click', e => { if (!box.contains(e.target)) open(false); });
+    box.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { open(false); btn.focus(); }
+        // Enter in the search box must not send the form with nothing ticked.
+        if (e.key === 'Enter' && e.target === search) {
+            e.preventDefault();
+            const shown = rows.filter(r => !r.hidden);
+            if (shown.length === 1) { tick(shown[0]).checked = true; label(); }
+        }
+    });
+    search.addEventListener('input', find);
+    box.addEventListener('change', label);
+    document.getElementById('driverPickAll').addEventListener('click', e => { e.preventDefault(); rows.forEach(r => { if (!r.hidden) tick(r).checked = true; }); label(); });
+    document.getElementById('driverPickNone').addEventListener('click', e => { e.preventDefault(); rows.forEach(r => { tick(r).checked = false; }); label(); });
+    label();
+})();
+
 let selectedFiles = [];
 
 function handleFiles(files) {
