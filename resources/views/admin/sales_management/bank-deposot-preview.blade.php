@@ -176,8 +176,10 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-md-2 d-flex gap-1">
-                <button type="submit" class="btn btn-primary w-100">Filter</button>
+            <div class="col-md-6 d-flex gap-1">
+                <button type="submit" class="btn btn-primary">Filter</button>
+                {{-- Sends the same filters to the PDF report, in a new tab. --}}
+                <button type="submit" class="btn btn-success" formaction="{{ route('bank-deposit-print') }}" formtarget="_blank"><i class="icofont icofont-printer"></i> Print Report</button>
                 <a href="{{ route('bank-deposit', ['type' => $type]) }}" class="btn btn-outline-secondary">Clear</a>
             </div>
         </form>

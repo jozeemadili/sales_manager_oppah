@@ -209,6 +209,7 @@ Route::group(['prefix' => 'v1/','middleware' => ['auth']], function()
     Route::post('my/suppliers', [CategoriesController::class, 'getmySuppliers'])->name('my-suppliers');
 
     Route::get('bank/deposit', [LogisticsController::class, 'getBankDeposit'])->name('bank-deposit')->middleware('module:trucks');
+    Route::get('bank/deposit/print', [LogisticsController::class, 'printBankDeposits'])->name('bank-deposit-print')->middleware('module:trucks');
     Route::post('/bank-deposits/store', [LogisticsController::class, 'storeBankDeposit'])->name('bank-deposits.store')->middleware('module:trucks');
     Route::get('bank-deposits/slips/{id}', [BankDepositSlipController::class, 'show'])->name('bank-deposit-slip');
     Route::get('day-closures/{id}/pdf', [DayClosureController::class, 'pdf'])->name('day-closure-pdf');

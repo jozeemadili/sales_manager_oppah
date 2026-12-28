@@ -11,6 +11,7 @@ use App\Models\Expense;
 use App\Models\ExpensesRecordsTruck;
 use App\Models\RoutePlan;
 use App\Models\BankDeposist;
+use App\Models\Company;
 use App\Models\BankDepositFile;
 use App\Models\TripLocation;
 
@@ -121,7 +122,8 @@ class LogisticsController extends Controller
         ]);
     }
 
-    public function getBankDeposit(Request $request)
+    /** Tab and filters of the Bank Deposits page: [query, type, picked names, month]. */
+    private function depositFilters(Request $request)
     {
         // Type tab: Logistics (default, this page lives under Logistics), Mbao
         // (deposits made from the Mbao dashboard) or All.
@@ -145,15 +147,66 @@ class LogisticsController extends Controller
             ->when($request->filled('bank'), fn ($q) => $q->whereRaw('UPPER(TRIM(bank_name)) = ?', [strtoupper(trim($request->bank))]))
             ->when($request->filled('account'), fn ($q) => $q->where('account_number', $request->account));
 
+        return [$filtered, $type, $picked, $month];
+    }
+
+    private function depositsOfType($query, $type)
+    {
+        return $query->when($type === 'logistics', fn ($q) => $q->logistics())
+            ->when($type === 'mbao', fn ($q) => $q->mbao());
+    }
+
+    /** Printable report (PDF) of every deposit matching the page's filters. */
+    public function printBankDeposits(Request $request)
+    {
+        [$filtered, $type, $picked, $month] = $this->depositFilters($request);
+
+        $deposits = $this->depositsOfType($filtered, $type)->withCount('files')
+            ->orderBy('deposited_date')->orderBy('id')->get();
+
+        // Total per name; Mbao deposits have a new "origin" every day, so not for them.
+        $byName = $type !== 'logistics' ? collect() : $deposits
+            ->groupBy(fn ($d) => mb_strtolower(trim($d->deposit_origin)))
+            ->map(fn ($rows) => [
+                'name' => trim($rows->first()->deposit_origin) ?: '(no name)',
+                'count' => $rows->count(),
+                'total' => $rows->sum('deposited_amount'),
+            ])->sortByDesc('total')->values();
+
+        $date = fn ($v) => Carbon::parse($v)->format('d M Y');
+        $period = match (true) {
+            (bool) $month => Carbon::createFromFormat('Y-m-d', $month.'-01')->format('F Y'),
+            $request->filled('from') && $request->filled('to') => $date($request->from).' - '.$date($request->to),
+            $request->filled('from') => 'From '.$date($request->from),
+            $request->filled('to') => 'Up to '.$date($request->to),
+            default => 'All dates',
+        };
+
+        return Pdf::setOption(['isFontSubsettingEnabled' => true])
+            ->loadView('admin.sales_management.bank-deposits-pdf', [
+                'deposits' => $deposits,
+                'byName' => $byName,
+                'type' => $type,
+                'names' => $picked->isEmpty() ? null : ($byName->isNotEmpty() ? $byName->pluck('name') : $picked)->implode(', '),
+                'period' => $period,
+                'bank' => $request->input('bank'),
+                'account' => $request->input('account'),
+                'company' => Company::find(Auth::user()->company_id),
+            ])
+            ->stream('bank_deposits_'.now()->format('Ymd_Hi').'.pdf');
+    }
+
+    public function getBankDeposit(Request $request)
+    {
+        [$filtered, $type, $picked, $month] = $this->depositFilters($request);
+
         $typeTotals = [
             'logistics' => (clone $filtered)->logistics()->sum('deposited_amount'),
             'mbao' => (clone $filtered)->mbao()->sum('deposited_amount'),
         ];
         $typeTotals['all'] = (clone $filtered)->sum('deposited_amount');
 
-        $query = (clone $filtered)->with('files')
-            ->when($type === 'logistics', fn ($q) => $q->logistics())
-            ->when($type === 'mbao', fn ($q) => $q->mbao());
+        $query = $this->depositsOfType((clone $filtered)->with('files'), $type);
 
         $totalDeposits = $typeTotals[$type];
         $deposits = $query->orderBy('id', 'desc')->paginate(10)->withQueryString();
