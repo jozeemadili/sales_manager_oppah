@@ -156,9 +156,20 @@ class LogisticsController extends Controller
             ->when($type === 'mbao', fn ($q) => $q->mbao());
     }
 
+    /** Long PDF lists need more than the usual 128M (about 0.4 MB a row). */
+    private function allowLargePdf()
+    {
+        $limit = trim(ini_get('memory_limit'));
+        if (preg_match('/^\d+M$/i', $limit) && (int) $limit < 512) {
+            ini_set('memory_limit', '512M');
+        }
+        set_time_limit(120);
+    }
+
     /** Printable report (PDF) of every deposit matching the page's filters. */
     public function printBankDeposits(Request $request)
     {
+        $this->allowLargePdf();
         [$filtered, $type, $picked, $month] = $this->depositFilters($request);
 
         $deposits = $this->depositsOfType($filtered, $type)->withCount('files')
@@ -418,7 +429,7 @@ class LogisticsController extends Controller
             $trucks = OurTruck::whereNotIn('id', [3, 5])->get();
         }
 
-        $query = TrucksRoute::with(['routePlans', 'expensesRecords']);
+        $query = TrucksRoute::with(['routePlans', 'expensesRecords', 'our_truck.driver']);
 
         if ($truckId) {
             // Filter by selected truck
@@ -445,6 +456,42 @@ class LogisticsController extends Controller
         })->sum('amount_used');
 
         $balanceRemaining = $totalTransportFee - $totalRouteFuel - $totalExpenses;
+
+        // ?print=1: the same results as a PDF.
+        if ($request->boolean('print')) {
+            $this->allowLargePdf();
+            $trips = $TrucksRoutes->sortBy([['route_date', 'asc'], ['id', 'asc']])->values()->map(function ($route) {
+                $fuel = $route->routePlans->sum('amount_tsh');
+                $expenses = $route->expensesRecords->sum('amount_used');
+
+                return [
+                    'trip_no' => $route->trip_no,
+                    'date' => Carbon::parse($route->route_date)->format('d M Y'),
+                    'truck_id' => $route->truck_id,
+                    'plate' => $route->our_truck->plate_no ?? 'N/A',
+                    'driver' => $route->our_truck->driver->first_name ?? 'N/A',
+                    'going' => $route->going_customer,
+                    'return' => $route->return_customer,
+                    'fee' => (float) $route->total_fee,
+                    'fuel' => $fuel,
+                    'expenses' => $expenses,
+                    'balance' => $route->total_fee - $fuel - $expenses,
+                ];
+            });
+            $truck = $truckId ? OurTruck::with('driver')->find($truckId) : null;
+
+            return Pdf::setOption(['isFontSubsettingEnabled' => true])
+                ->loadView('admin.sales_management.truck-reports-pdf', [
+                    'trips' => $trips,
+                    'byTruck' => $trips->groupBy('truck_id')->sortBy(fn ($rows) => $rows->first()['plate']),
+                    'totals' => ['fee' => $totalTransportFee, 'fuel' => $totalRouteFuel, 'expenses' => $totalExpenses, 'balance' => $balanceRemaining],
+                    'truckName' => $truck ? $truck->plate_no.' - '.($truck->driver->first_name ?? 'N/A') : 'All Trucks',
+                    'monthName' => $month ? Carbon::parse(substr($month, 0, 7).'-01')->format('F Y') : 'Any Month',
+                    'company' => Company::find(Auth::user()->company_id),
+                ])
+                ->setPaper('a4', 'landscape')
+                ->stream('truck_routes_'.now()->format('Ymd_Hi').'.pdf');
+        }
 
         return view('admin.sales_management.truck-reports', [
             'TrucksRoutes' => $TrucksRoutes,

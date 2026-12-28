@@ -12,7 +12,7 @@
     @endphp
     <style>
         @page { margin: 26px 28px 50px 28px; }
-        body { font-family: DejaVu Sans, sans-serif; font-size: 9.5px; color: #222; }
+        body { font-family: Helvetica, Arial, sans-serif; font-size: 9.5px; color: #222; }
         .header { width: 100%; border-bottom: 2px solid {{ $color }}; padding-bottom: 6px; }
         .header td { vertical-align: middle; }
         .company-name { font-size: 14px; font-weight: bold; }

@@ -68,6 +68,12 @@ Truck Routes Report
                 <i class="icofont icofont-search-alt-1"></i> Filter
             </button>
         </li>
+        <li>
+            {{-- Same page address and filters, returned as a PDF. --}}
+            <a href="{{ request()->fullUrlWithQuery(['print' => 1]) }}" target="_blank" class="btn btn-success">
+                <i class="icofont icofont-printer"></i> Print Report
+            </a>
+        </li>
     @endslot
 
     <li class="breadcrumb-item">Reports</li>
@@ -111,7 +117,7 @@ Truck Routes Report
                         {{-- Month Filter --}}
                         <strong>Month:</strong>
                         @if($selectedMonth)
-                            {{ \Carbon\Carbon::createFromFormat('Y-m', $selectedMonth)->format('F Y') }}
+                            {{ \Carbon\Carbon::createFromFormat('Y-m-d', $selectedMonth.'-01')->format('F Y') }}
                         @else
                             <em>Any Month</em>
                         @endif
